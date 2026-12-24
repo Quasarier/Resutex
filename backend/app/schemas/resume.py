@@ -16,6 +16,20 @@ DEFAULT_SECTION_ORDER: list[str] = [
     "customSections",
 ]
 
+TemplateId = Literal["classic", "academic", "modern", "minimal", "technical", "compact"]
+FontFamilyId = Literal[
+    "inter",
+    "source-serif-4",
+    "ibm-plex-sans",
+    "jetbrains-mono",
+    "liberation-serif",
+    "tex-gyre-heros",
+]
+HeadingStyle = Literal["underline", "uppercase_rule", "left_bar", "clean", "pill"]
+ContentDensity = Literal["comfortable", "balanced", "compact"]
+DateFormat = Literal["month_year", "iso", "year_only"]
+LocationFormat = Literal["inline", "right_aligned", "below"]
+
 
 class StrictModel(BaseModel):
     """Base Pydantic model enforcing strict schema parity with shared JSON Schema."""
@@ -175,15 +189,21 @@ class MarginsMm(StrictModel):
 
 
 class ResumeDesign(StrictModel):
-    templateId: str = Field(default="classic", min_length=1)  # noqa: N815
+    templateId: TemplateId = "classic"  # noqa: N815
     pageSize: Literal["A4", "Letter"] = "A4"  # noqa: N815
-    fontFamily: str = Field(default="inter", min_length=1)  # noqa: N815
+    fontFamily: FontFamilyId = "inter"  # noqa: N815
     fontSizePt: float = Field(default=10, ge=8.5, le=12)  # noqa: N815
     headingScale: float = Field(default=1.2, ge=1.0, le=1.6)  # noqa: N815
     lineSpacing: float = Field(default=1.15, ge=1.0, le=1.6)  # noqa: N815
     sectionSpacingPt: float = Field(default=12, ge=6, le=24)  # noqa: N815
     marginsMm: MarginsMm  # noqa: N815
     accentColor: str = Field(default="#1E3A8A", pattern=r"^#[0-9A-Fa-f]{6}$")  # noqa: N815
+    primaryColor: str = Field(default="#0F172A", pattern=r"^#[0-9A-Fa-f]{6}$")  # noqa: N815
+    textColor: str = Field(default="#1E293B", pattern=r"^#[0-9A-Fa-f]{6}$")  # noqa: N815
+    headingStyle: HeadingStyle = "underline"  # noqa: N815
+    density: ContentDensity = "balanced"
+    dateFormat: DateFormat = "month_year"  # noqa: N815
+    locationFormat: LocationFormat = "right_aligned"  # noqa: N815
     sectionOrder: list[str] = Field(  # noqa: N815
         default_factory=lambda: list(DEFAULT_SECTION_ORDER)
     )
@@ -198,7 +218,10 @@ class ResumeDocumentV1(StrictModel):
     design: ResumeDesign
 
 
-def create_empty_resume_document(template_id: str = "classic") -> ResumeDocumentV1:
+def create_empty_resume_document(
+    template_id: TemplateId = "classic",
+    design: ResumeDesign | None = None,
+) -> ResumeDocumentV1:
     """Create a canonical empty resume document conforming to schemaVersion 1.0.0."""
     return ResumeDocumentV1(
         schemaVersion="1.0.0",
@@ -206,8 +229,10 @@ def create_empty_resume_document(template_id: str = "classic") -> ResumeDocument
             personalInfo=PersonalInfo(),
             summary=SummarySection(),
         ),
-        design=ResumeDesign(
-            templateId=template_id.strip() or "classic",
+        design=design.model_copy(deep=True)
+        if design is not None
+        else ResumeDesign(
+            templateId=template_id,
             marginsMm=MarginsMm(),
         ),
     )

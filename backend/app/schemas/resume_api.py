@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from app.schemas.resume import ResumeContent, ResumeDesign
+from app.schemas.resume import ResumeContent, ResumeDesign, TemplateId
 
 ResumeStatus = Literal["draft", "active", "archived"]
 ResumeSortOption = Literal["updated_desc", "updated_asc", "created_desc", "title_asc"]
@@ -13,7 +13,7 @@ ResumeSortOption = Literal["updated_desc", "updated_asc", "created_desc", "title
 class ResumeCreateRequest(BaseModel):
     title: str = Field(min_length=1, max_length=160)
     status: ResumeStatus = "draft"
-    template_id: str = Field(default="classic", min_length=1, max_length=64)
+    template_id: TemplateId = "classic"
 
     @field_validator("title")
     @classmethod
@@ -21,14 +21,6 @@ class ResumeCreateRequest(BaseModel):
         cleaned = value.strip()
         if not cleaned:
             raise ValueError("Resume title cannot be blank.")
-        return cleaned
-
-    @field_validator("template_id")
-    @classmethod
-    def strip_template_id(cls, value: str) -> str:
-        cleaned = value.strip()
-        if not cleaned:
-            raise ValueError("Template ID cannot be blank.")
         return cleaned
 
 

@@ -23,6 +23,7 @@ from app.schemas.resume_api import (
     ResumeVersionListResponse,
     ResumeVersionSummaryResponse,
 )
+from app.services.template_registry import get_template_default_design
 
 
 def _to_summary(resume: Resume) -> ResumeSummaryResponse:
@@ -174,7 +175,8 @@ async def create_resume(
     user_id: uuid.UUID,
     payload: ResumeCreateRequest,
 ) -> ResumeDetailResponse:
-    doc = create_empty_resume_document(template_id=payload.template_id)
+    default_design = get_template_default_design(payload.template_id)
+    doc = create_empty_resume_document(template_id=payload.template_id, design=default_design)
     content_dict = doc.content.model_dump(mode="json")
     design_dict = doc.design.model_dump(mode="json")
 

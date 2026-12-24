@@ -55,7 +55,18 @@ async def test_save_all_12_sections_and_design_persists_across_reload(
     data = reloaded.json()
     assert data["revision"] == 2
     assert data["content"] == complete_fixture["content"]
-    assert data["design"] == complete_fixture["design"]
+    for key, value in complete_fixture["design"].items():
+        assert data["design"][key] == value
+    # Optional Phase 4 design fields receive canonical defaults for backward compatibility.
+    for key in (
+        "primaryColor",
+        "textColor",
+        "headingStyle",
+        "density",
+        "dateFormat",
+        "locationFormat",
+    ):
+        assert key in data["design"]
 
 
 @pytest.mark.usefixtures("db_clean")
