@@ -1,8 +1,14 @@
+import logging
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+logger = logging.getLogger(__name__)
+
+DEV_DEFAULT_JWT_SECRET = "dev-insecure-jwt-secret-change-in-production-min-32-chars"
 
 
 class Settings(BaseSettings):
@@ -16,7 +22,7 @@ class Settings(BaseSettings):
     )
 
     app_name: str = Field(default="Resutex API", alias="APP_NAME")
-    app_version: str = "0.1.0"
+    app_version: str = "0.2.0"
     app_env: str = Field(default="development", alias="APP_ENV")
     debug: bool = Field(default=False, alias="DEBUG")
     log_level: str = Field(default="INFO", alias="LOG_LEVEL")
@@ -31,7 +37,36 @@ class Settings(BaseSettings):
         alias="DATABASE_URL",
     )
 
+    # Authentication & session settings (compatible with both same-origin proxy & shared domain)
+    jwt_secret_key: str = Field(default=DEV_DEFAULT_JWT_SECRET, alias="JWT_SECRET_KEY")
+    jwt_algorithm: str = Field(default="HS256", alias="JWT_ALGORITHM")
+    access_token_expire_minutes: int = Field(
+        default=15, ge=1, le=120, alias="ACCESS_TOKEN_EXPIRE_MINUTES"
+    )
+    refresh_token_expire_days: int = Field(
+        default=14, ge=1, le=90, alias="REFRESH_TOKEN_EXPIRE_DAYS"
+    )
+    password_reset_token_expire_minutes: int = Field(
+        default=30, ge=5, le=1440, alias="PASSWORD_RESET_TOKEN_EXPIRE_MINUTES"
+    )
+    cookie_secure: bool = Field(default=False, alias="COOKIE_SECURE")
+    cookie_samesite: Literal["lax", "strict", "none"] = Field(
+        default="lax", alias="COOKIE_SAMESITE"
+    )
+    cookie_domain: str | None = Field(default=None, alias="COOKIE_DOMAIN")
+    refresh_cookie_name: str = "resutex_refresh_token"
+    csrf_cookie_name: str = "resutex_csrf_token"
+    rate_limit_enabled: bool = Field(default=True, alias="RATE_LIMIT_ENABLED")
+
     shared_dir_override: str | None = Field(default=None, alias="SHARED_DIR")
+
+    @field_validator("cookie_domain", mode="before")
+    @classmethod
+    def normalize_cookie_domain(cls, value: object) -> str | None:
+        if value is None:
+            return None
+        text = str(value).strip()
+        return text or None
 
     @property
     def cors_origins(self) -> list[str]:
@@ -49,4 +84,11 @@ class Settings(BaseSettings):
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
     """Return cached settings instance."""
-    return Settings()
+    settings = Settings()
+    if settings.app_env.lower() == "production" and (
+        settings.jwt_secret_key == DEV_DEFAULT_JWT_SECRET or len(settings.jwt_secret_key) < 32
+    ):
+        logger.warning(
+            "JWT_SECRET_KEY is using a development default or is shorter than 32 characters."
+        )
+    return settings
