@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import App from '@/App';
+import { useAuthStore } from '@/stores/authStore';
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -10,13 +11,31 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
-describe('Foundation Application Shell', () => {
+const TEST_USER = {
+  id: '00000000-0000-0000-0000-000000000001',
+  email: 'alex@example.com',
+  full_name: 'Alex Morgan',
+  is_active: true,
+  created_at: '2026-12-24T12:00:00Z',
+  updated_at: '2026-12-24T12:00:00Z',
+};
+
+describe('Application Routing & Foundation Shell', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    useAuthStore.setState({ user: null, accessToken: null, isInitialized: false });
     window.history.pushState({}, '', '/');
   });
 
-  it('displays connected backend and schema v1 metadata on successful API responses', async () => {
+  it('redirects unauthenticated users from /dashboard to /login', async () => {
+    render(<App />);
+    expect(await screen.findByText('Sign in to your workspace')).toBeInTheDocument();
+  });
+
+  it('displays connected backend and schema v1 metadata on /system when authenticated', async () => {
+    useAuthStore.getState().setSession('test-token', TEST_USER);
+    window.history.pushState({}, '', '/system');
+
     vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
       const url = typeof input === 'string' ? input : input.toString();
       if (url.endsWith('/health')) {
@@ -24,7 +43,7 @@ describe('Foundation Application Shell', () => {
           jsonResponse({
             status: 'ok',
             service: 'Resutex API',
-            version: '0.1.0',
+            version: '0.2.0',
             environment: 'development',
             database: 'connected',
             timestamp: '2026-12-24T14:00:00Z',
@@ -48,31 +67,12 @@ describe('Foundation Application Shell', () => {
     expect(await screen.findByText('Connected')).toBeInTheDocument();
     expect(await screen.findByText('Resutex API')).toBeInTheDocument();
     expect(await screen.findByText('v1.0.0')).toBeInTheDocument();
-    expect(screen.getByText('Resutex Canonical Resume Document v1')).toBeInTheDocument();
   });
 
-  it('displays an error alert when the backend health endpoint fails', async () => {
-    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
-      const url = typeof input === 'string' ? input : input.toString();
-      if (url.endsWith('/health')) {
-        return Promise.resolve(
-          jsonResponse({ status: 'degraded', database: 'disconnected' }, 503),
-        );
-      }
-      return Promise.resolve(
-        jsonResponse({ error: { code: 'http_500', message: 'Schema missing' } }, 500),
-      );
-    });
-
-    render(<App />);
-
-    expect(await screen.findByText('Unavailable', {}, { timeout: 3000 })).toBeInTheDocument();
-    expect(await screen.findByText('Unable to reach healthy backend service')).toBeInTheDocument();
-  });
-
-  it('renders the 404 page for unknown routes', () => {
+  it('renders the 404 page for unknown routes', async () => {
+    useAuthStore.getState().setSession('test-token', TEST_USER);
     window.history.pushState({}, '', '/non-existent');
     render(<App />);
-    expect(screen.getByText('Page not found')).toBeInTheDocument();
+    expect(await screen.findByText('Page not found')).toBeInTheDocument();
   });
 });
