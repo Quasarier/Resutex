@@ -196,3 +196,18 @@ class ResumeDocumentV1(StrictModel):
     schemaVersion: Literal["1.0.0"]  # noqa: N815
     content: ResumeContent
     design: ResumeDesign
+
+
+def create_empty_resume_document(template_id: str = "classic") -> ResumeDocumentV1:
+    """Create a canonical empty resume document conforming to schemaVersion 1.0.0."""
+    return ResumeDocumentV1(
+        schemaVersion="1.0.0",
+        content=ResumeContent(
+            personalInfo=PersonalInfo(),
+            summary=SummarySection(),
+        ),
+        design=ResumeDesign(
+            templateId=template_id.strip() or "classic",
+            marginsMm=MarginsMm(),
+        ),
+    )
