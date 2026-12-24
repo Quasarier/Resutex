@@ -2,7 +2,7 @@
 
 **Document Type:** Authoritative Implementation Progress Tracker  
 **Project:** Resutex — Full-Stack Resume Builder with LaTeX PDF Generation  
-**Current Status:** Phase 4 Completed — Ready for Review & Phase 5
+**Current Status:** Phase 5 Completed — Ready for Review & Phase 6
 **Target Timeline:** 6–8 weeks (subject to scope confirmation; see §5)  
 **Source of Truth:**
 - Requirements: [MASTER_AI_AGENT_PROMPTS.md](./MASTER_AI_AGENT_PROMPTS.md)
@@ -34,7 +34,7 @@
 | **2** | Authentication and User Dashboard | `Completed` | Phase 1 | Argon2id auth, rotating sessions, DB models (`users`, `resumes`, `resume_versions`), CRUD API, Dashboard UI | Ownership-enforced CRUD & auth verified on real DB |
 | **3** | Structured Resume Editor | `Completed` | Phase 2 | Split-screen editor, 12 structured sections, `dnd-kit` reorder, RHF+Zod, autosave + OCC, basic version history/list/restore | Zero data loss, autosave recovery & version restore work |
 | **4** | Template and Design System | `Completed` | Phase 3 | Template registry, 6 distinct templates, design-token customization, Template Gallery, metadata API | All 6 templates switch cleanly without losing content |
-| **5** | LaTeX Document Rendering Engine | `Not Started` | Phase 1, Phase 4 | Isolated `rendering/` engine, XeLaTeX (offline TeX Live) + Tectonic eval, 6 `.tex` templates, escaper, PDF validator | All 6 compile safely with Unicode, escaping & sandbox limits |
+| **5** | LaTeX Document Rendering Engine | `Completed` | Phase 1, Phase 4 | Isolated `rendering/` engine, XeLaTeX (offline TeX Live) + Tectonic eval, 6 `.tex` templates, escaper, PDF validator | All 6 compile safely with Unicode, escaping & sandbox limits |
 | **6** | Live Preview and Export System | `Not Started` | Phase 3, Phase 4, Phase 5 | Dual preview (React draft + PDF.js authoritative), async render API + Redis/ARQ + cache, PDF/JSON export & import | Instant draft + accurate async PDF preview & downloads |
 | **7** | ATS Analysis and Resume Validation | `Not Started` | Phase 5, Phase 6 | PDF text/layout extraction, structural/formatting checks, deterministic JD keyword overlap, Analysis Dashboard | Accurate read-only findings; no guaranteed score claims |
 | **8** | AI Resume Assistant | `Not Started` | Phase 3, Phase 7 | Provider-agnostic LLM proxy, writing/JD assistant, diff accept/reject/edit UI, anti-hallucination guardrails | User-controlled edits, keys private, graceful degradation |
@@ -248,12 +248,12 @@ Do **not** begin authentication, dashboard UI, or resume editing forms in Phase 
 
 ### PHASE 5 — LaTeX Document Rendering Engine
 
-**Status:** `Not Started`  
+**Status:** `Completed`  
 **Objective:** Build the independent, isolated, security-hardened LaTeX rendering engine converting canonical JSON + template + design config into validated PDFs.  
 **Prerequisites:** Phase 1 and Phase 4 `Completed`.
 
 #### Tasks
-- [ ] **5.1 Independent Rendering Package (`rendering/`)**
+- [x] **5.1 Independent Rendering Package (`rendering/`)**
   - Decouple modules with zero FastAPI/React imports:
     - `registry` (reads `shared/templates/registry.json`)
     - `normalizer` (date formatting, empty-section pruning, deterministic ordering)
@@ -262,32 +262,32 @@ Do **not** begin authentication, dashboard UI, or resume editing forms in Phase 
     - `compilers` (`CompilerBackend` interface: XeLaTeX primary; Tectonic evaluated as optional adapter)
     - `validator` (PDF integrity, page count, text extraction, required fields, font embedding)
     - `diagnostics` (structured, sanitized error codes & user-friendly messages)
-- [ ] **5.2 Offline TeX Live Container & Font Bundle (`infrastructure/rendering/`)**
+- [x] **5.2 Offline TeX Live Container & Font Bundle (`infrastructure/rendering/`)**
   - Build reproducible Linux Docker image with slim TeX Live + XeLaTeX + exact curated OTF/TTF fonts matching Phase 4.
   - Configure restricted `texmf.cnf` (`shell_escape = f`, `openin_any = p`, `openout_any = r`).
   - Document Tectonic evaluation findings (offline bundle size, font behavior, speed vs XeLaTeX) in `docs/RENDERING_ENGINE.md`.
-- [ ] **5.3 Six LaTeX Templates**
+- [x] **5.3 Six LaTeX Templates**
   - Implement matching `.tex.j2` templates + shared TeX macro/preamble utilities for `classic`, `academic`, `modern`, `minimal`, `technical`, and `compact`.
-- [ ] **5.4 Defense-in-Depth Sandbox & Security**
+- [x] **5.4 Defense-in-Depth Sandbox & Security**
   - Never accept raw user LaTeX.
   - Invoke compiler with `-no-shell-escape -interaction=nonstopmode -halt-on-error`.
   - Run as non-root user in isolated ephemeral tmpdir cleaned in `finally`.
   - Enforce CPU limit, wall-clock timeout (e.g., 20s), memory limit, max output PDF size, and empty/minimal subprocess env (no DB/API credentials).
   - Verify zero runtime network access in compilation container/step.
-- [ ] **5.5 PDF Validation & Diagnostics**
+- [x] **5.5 PDF Validation & Diagnostics**
   - Validate using approved permissive stack (`pypdf` for PDF operations, `pdfplumber` for text/layout extraction, `pypdfium2` where additional inspection/rendering is required; no `PyMuPDF` by default; verify licenses): valid PDF header/parse, page count > 0, non-empty readable text extraction, presence of key fields (name/email), character integrity, font embedding check.
   - Sanitize compiler logs so filesystem paths and server internals never leak to clients.
-- [ ] **5.6 Standalone CLI & Test Harness**
+- [x] **5.6 Standalone CLI & Test Harness**
   - Provide CLI entry point to render fixture JSONs directly for rapid local debugging and CI regression runs.
 
 #### Acceptance Criteria
-- [ ] All 6 LaTeX templates compile cleanly to valid, visually distinct PDFs.
-- [ ] Unicode (diacritics, symbols, non-Latin scripts covered by font bundle) renders cleanly.
-- [ ] Adversarial TeX injection payloads (`\input`, `\write18`, `\href{javascript:...}`, `%`, `_`, `$`, `&`, `#`, `{`, `}`, `\`, `~`, `^`) are safely escaped and neutralized.
-- [ ] Missing optional fields, very long entries, and multi-page resumes render cleanly.
-- [ ] Extracted PDF text is readable and accurate.
-- [ ] Timeouts and failures return sanitized structured diagnostics without hanging or leaking internals.
-- [ ] Rendering runs isolated outside the FastAPI process.
+- [x] All 6 LaTeX templates compile cleanly to valid, visually distinct PDFs.
+- [x] Unicode (diacritics, symbols, non-Latin scripts covered by font bundle) renders cleanly.
+- [x] Adversarial TeX injection payloads (`\input`, `\write18`, `\href{javascript:...}`, `%`, `_`, `$`, `&`, `#`, `{`, `}`, `\`, `~`, `^`) are safely escaped and neutralized.
+- [x] Missing optional fields, very long entries, and multi-page resumes render cleanly.
+- [x] Extracted PDF text is readable and accurate.
+- [x] Timeouts and failures return sanitized structured diagnostics without hanging or leaking internals.
+- [x] Rendering runs isolated outside the FastAPI process.
 
 ---
 
@@ -675,3 +675,45 @@ The following capabilities appear in **Part 1.2 (Product Objectives)** or **Part
 
 **5. Next Phase Readiness**
 - **Ready for Phase 5 — LaTeX Document Rendering Engine** after user review and manual Git commit. No Phase 5 code has been started.
+
+---
+
+### PHASE COMPLETION REPORT — PHASE 5
+
+- **Phase Number:** 5
+- **Phase Name:** LaTeX Document Rendering Engine
+- **Implementation Status:** Completed
+
+**1. Completed Work**
+- Built standalone `uv`-managed Python 3.12 package `rendering/` (`resutex_render`) with zero FastAPI/React imports: `schemas.py`, `registry.py`, `escaper.py`, `normalizer.py`, `generator.py`, `diagnostics.py`, `validator.py`, `engine.py`, `cli.py`, and `compilers/{base,xelatex,tectonic}.py`.
+- Implemented shared Jinja2 XeLaTeX preamble/macros/sections (`_preamble.tex.j2`, `_macros.tex.j2`, `_sections.tex.j2`) using TeX-safe delimiters (`\BLOCK{}`, `\VAR{}`, `\#{}`) and 6 distinct templates matching Phase 4 (`classic`, `academic`, `modern`, `minimal`, `technical`, `compact`) supporting all 12 canonical resume sections.
+- Bundled all 6 curated open-source fonts locally in `infrastructure/docker/rendering.Dockerfile` (Debian Bookworm `fonts-inter`, `fonts-jetbrains-mono`, `fonts-liberation`, `fonts-texgyre` + pinned GitHub OTF releases for `Source Serif 4` `4.005R` and `IBM Plex Sans` `@ibm/plex-sans@1.0.0`), verified via build-time `fc-list` assertions and offline `check-fonts` (`missing: []`).
+- Implemented defense-in-depth compilation security: strict single-pass escaping (all 10 TeX specials + brackets + angle brackets), BiDi/control stripping, strict URL allowlist (`http://`, `https://`, `mailto:` with `%`-escaped percent-encoding to prevent TeX comment injection), dropping disallowed URLs, `-no-shell-escape`, relative paths under `openin_any = p` / `openout_any = r` (`infrastructure/tex/texmf.cnf`), stripped subprocess env, POSIX `RLIMIT_CPU`/`RLIMIT_FSIZE`, hard wall-clock timeouts, ephemeral tmpdir cleanup, non-root `renderer` (`uid 10001`), read-only rootfs, `--network=none`, purged `curl`/`unzip`, and path-redacted diagnostics.
+- Implemented permissive PDF validation (`pypdf` 7.4.2, `pdfplumber` 0.11.11 with `x_tolerance_ratio=0.15`, `pypdfium2` 5.16.0 — zero `PyMuPDF`/AGPLv3) verifying header, size, structure, page bounds, geometry, font metadata, blank/corruption detection, expected resume text, and SHA-256 checksum.
+- Added `WordSpace=1.25` for `IBM Plex Sans` and `Source Serif 4` so naive extractors and `pdfplumber` preserve clean inter-word spacing for ATS compatibility.
+- Added optional `TectonicBackend` evaluation adapter (`--only-cached --untrusted`) and documented findings in `docs/RENDERING_ENGINE.md`.
+- Added `rendering` Compose profile service to `docker-compose.yml` (`network_mode: none`, `read_only: true`, tmpfs `/tmp`, `mem_limit: 1g`, `cpus: 2.0`).
+- Documented architecture, licenses, security model, error codes, determinism, Tectonic evaluation, and testing in `docs/RENDERING_ENGINE.md`, `rendering/README.md`, and `docs/README.md`.
+
+**2. Database Changes**
+- None required for Phase 5 (`render_jobs` belongs to Phase 6). Verified `alembic check` clean (`No new upgrade operations detected.`).
+
+**3. Testing**
+- Rendering host static & unit: `uv run --no-sync ruff check .` (`All checks passed!`), `ruff format --check .` (`22 files already formatted`), `mypy resutex_render` (`Success: no issues found in 14 source files`), `pytest -q` (`68 passed, 22 skipped`).
+- Docker offline non-root read-only build & verification (`resutex-rendering:local` 1.31GB, `resutex-rendering-test:local`):
+  - `check-fonts`: all 6 curated fonts installed (`missing: []`).
+  - `pytest -p no:cacheprovider -v` (`RUN_LATEX_TESTS=1`, `--network=none --read-only --tmpfs /tmp:rw,noexec,nosuid,size=256m --cpus=2 --memory=1g`): **`90 passed in 42.28s`** (0 failed, 0 skipped).
+  - CLI smoke tests (`--strict-fonts --json-summary`, offline non-root read-only): `compact` (`page_count=1`, `size_bytes=18105`, `duration_ms=1339`, 5/5 tokens matched, 0 warnings) and `modern` (`page_count=1`, `size_bytes=18461`, `duration_ms=1812`, 5/5 tokens matched, 0 warnings, identical SHA-256 `0750fe23808435c334bef7a9c0ee518aa8bcee4e885ca39bb5a849411fdb0ec7` across separate container runs/rebuilds).
+- Backend regression: `ruff check .` (0 errors), `ruff format --check .` (44 files clean), `mypy app` (32 files, 0 errors), `alembic check` (clean), live Postgres `pytest` (`RUN_DB_TESTS=1`): **`36 passed in 7.81s`**.
+- Frontend regression: `tsc -b --noEmit` (exit 0), `npm run lint` (0 errors, 8 existing warnings in `primitives.tsx`), `npm run test:run` (`9 passed files, 39 passed tests`), `npm run build` (exit 0).
+- License audit (`rendering/.venv`): strictly permissive (`BSD-3-Clause`, `MIT`, `Apache-2.0`, `MIT-CMU`, `MIT-0`); no `PyMuPDF`.
+
+**4. Known Limitations**
+- Harmless `kpathsea` warning logged when `shell_escape_commands =` is empty in `texmf.cnf` (does not affect output or warnings array).
+- `Source Serif 4` maps ASCII `-` in some URLs to U+2011 non-breaking hyphen during naive `pypdf` extraction; `pdfplumber` with `x_tolerance_ratio=0.15` preserves accurate spacing across all 6 fonts.
+- `resutex-rendering:local` image size is `1.31GB` (full offline Bookworm TeX Live + 6 curated fonts + Python 3.12). Can optimize further in Phase 9 if needed.
+- `TectonicBackend` is verified via mocked command-line flag tests only (`tectonic` binary is intentionally not installed in the XeLaTeX container).
+- Existing frontend Phase 4 ESLint warnings (`primitives.tsx`), Vite chunk size warning, benign Vitest `act(...)` stderr warnings, and transitive `npm` audit advisories remain queued for Phase 9.
+
+**5. Next Phase Readiness**
+- **Ready for Phase 6 — Live Preview and Export System** (Redis + ARQ orchestration, `render_jobs` migration, `/api/render` endpoints, PDF.js viewer, JSON/PDF import/export) after user review and manual Git commit. No Phase 6 code has been started.
