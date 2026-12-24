@@ -13,6 +13,7 @@ import { RegisterPage } from '@/pages/RegisterPage';
 import { ResetPasswordPage } from '@/pages/ResetPasswordPage';
 import { ResumeEditorPage } from '@/pages/ResumeEditorPage';
 import { ResumesPage } from '@/pages/ResumesPage';
+import { TemplatesPage } from '@/pages/TemplatesPage';
 
 function ProtectedWorkspace() {
   return (
@@ -66,6 +67,7 @@ export function AppRouter() {
         <Route element={<ProtectedWorkspace />}>
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/resumes" element={<ResumesPage />} />
+          <Route path="/templates" element={<TemplatesPage />} />
           <Route path="/resumes/:resumeId" element={<ResumeEditorPage />} />
           <Route path="/settings" element={<AccountSettingsPage />} />
           <Route path="/system" element={<FoundationPage />} />

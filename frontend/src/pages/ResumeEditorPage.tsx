@@ -8,8 +8,10 @@ import {
   Edit3,
   Eye,
   History,
+  LayoutGrid,
   Loader2,
   MoreHorizontal,
+  Palette,
   RefreshCw,
   Save,
   Trash2,
@@ -38,12 +40,19 @@ import { VersionHistoryDialog } from '@/features/editor/components/VersionHistor
 import { editorContentSchema, type EditorContentValues } from '@/features/editor/editorSchema';
 import { useResumeAutosave } from '@/features/editor/hooks/useResumeAutosave';
 import {
-  normalizeDesign,
   normalizeSectionOrder,
   type OrderableSectionKey,
   type ResumeSectionKey,
 } from '@/features/editor/sectionMeta';
 import { SectionEditorPanel } from '@/features/editor/sections/SectionEditorPanel';
+import type { TemplateMetadata } from '@/features/templates/api';
+import { DesignCustomizationPanel } from '@/features/templates/components/DesignCustomizationPanel';
+import { TemplateGalleryDialog } from '@/features/templates/components/TemplateGalleryDialog';
+import {
+  applyTemplateSelection,
+  findTemplateMeta,
+  normalizeFullDesign,
+} from '@/features/templates/designTokens';
 import {
   getResume,
   type ResumeDetail,
@@ -68,10 +77,14 @@ export function ResumeEditorWorkspace({
 
   const [title, setTitle] = useState(initialResume.title);
   const [status, setStatus] = useState<ResumeStatus>(initialResume.status);
-  const [design, setDesign] = useState<ResumeDesign>(() => normalizeDesign(initialResume.design));
+  const [design, setDesign] = useState<ResumeDesign>(() =>
+    normalizeFullDesign(initialResume.design),
+  );
   const [versionCount, setVersionCount] = useState(initialResume.version_count);
   const [activeSection, setActiveSection] = useState<ResumeSectionKey>('personalInfo');
+  const [editorMode, setEditorMode] = useState<'content' | 'design'>('content');
   const [mobilePane, setMobilePane] = useState<'edit' | 'preview'>('edit');
+  const [galleryOpen, setGalleryOpen] = useState(false);
   const [versionsOpen, setVersionsOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [conflictBusy, setConflictBusy] = useState(false);
@@ -184,7 +197,7 @@ export function ResumeEditorWorkspace({
     (detail: ResumeDetail) => {
       setTitle(detail.title);
       setStatus(detail.status);
-      const normalized = normalizeDesign(detail.design);
+      const normalized = normalizeFullDesign(detail.design);
       setDesign(normalized);
       setVersionCount(detail.version_count);
       methods.reset(detail.content);
@@ -217,6 +230,26 @@ export function ResumeEditorWorkspace({
     } finally {
       setConflictBusy(false);
     }
+  };
+
+  const handleDesignChange = (nextDesign: ResumeDesign) => {
+    setDesign(nextDesign);
+    queueMetaSave(title, status, nextDesign);
+  };
+
+  const handleSelectTemplate = (template: TemplateMetadata) => {
+    const nextDesign = applyTemplateSelection(design, template, {
+      preserveSectionConfig: true,
+    });
+    handleDesignChange(nextDesign);
+  };
+
+  const handleResetDesignDefaults = () => {
+    const activeMeta = findTemplateMeta(design.templateId);
+    const resetDesign = applyTemplateSelection(design, activeMeta, {
+      preserveSectionConfig: true,
+    });
+    handleDesignChange(resetDesign);
   };
 
   const handleManualSave = async () => {
@@ -371,6 +404,16 @@ export function ResumeEditorWorkspace({
                 type="button"
                 variant="outline"
                 size="sm"
+                onClick={() => setGalleryOpen(true)}
+              >
+                <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
+                Templates
+              </Button>
+
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
                 onClick={() => setVersionsOpen(true)}
               >
                 <History className="h-3.5 w-3.5" aria-hidden="true" />
@@ -411,10 +454,44 @@ export function ResumeEditorWorkspace({
             </div>
           </div>
 
-          <div className="flex items-center justify-between border-t pt-2 text-xs text-muted-foreground">
-            <span>
-              Schema v{initialResume.schema_version} · Rev {autosave.revision}
-            </span>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-xs text-muted-foreground">
+            <div className="flex items-center gap-3">
+              <div className="flex gap-1" role="tablist" aria-label="Editor workspace mode">
+                <Button
+                  type="button"
+                  role="tab"
+                  aria-selected={editorMode === 'content'}
+                  size="sm"
+                  variant={editorMode === 'content' ? 'default' : 'ghost'}
+                  className="h-7 px-2.5 text-xs"
+                  onClick={() => {
+                    setEditorMode('content');
+                    setMobilePane('edit');
+                  }}
+                >
+                  <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
+                  Content
+                </Button>
+                <Button
+                  type="button"
+                  role="tab"
+                  aria-selected={editorMode === 'design'}
+                  size="sm"
+                  variant={editorMode === 'design' ? 'default' : 'ghost'}
+                  className="h-7 px-2.5 text-xs"
+                  onClick={() => {
+                    setEditorMode('design');
+                    setMobilePane('edit');
+                  }}
+                >
+                  <Palette className="h-3.5 w-3.5" aria-hidden="true" />
+                  Design
+                </Button>
+              </div>
+              <span className="hidden sm:inline">
+                Schema v{initialResume.schema_version} · Rev {autosave.revision}
+              </span>
+            </div>
             <div className="flex gap-1 lg:hidden" role="group" aria-label="Editor view mode">
               <Button
                 type="button"
@@ -462,55 +539,89 @@ export function ResumeEditorWorkspace({
           </div>
         )}
 
-        {/* Responsive 3-column Editor Layout */}
-        <div className="grid gap-4 lg:grid-cols-[230px_minmax(0,1fr)_minmax(0,1fr)]">
-          {/* Section navigation */}
-          <aside
-            className={cn(
-              'rounded-lg border bg-card p-3 lg:block',
-              mobilePane === 'preview' && 'hidden',
-            )}
-          >
-            <SectionNav
-              sectionOrder={sectionOrder}
-              hiddenSections={hiddenSections}
-              activeSection={activeSection}
-              content={watchedContent}
-              errorSections={errorSections}
-              onSelect={(section) => {
-                setActiveSection(section);
-                setMobilePane('edit');
-              }}
-              onReorder={handleReorderSections}
-              onToggleVisibility={(section: OrderableSectionKey) =>
-                handleToggleSectionVisibility(section)
-              }
-            />
-          </aside>
+        {/* Responsive Editor Layout */}
+        {editorMode === 'content' ? (
+          <div className="grid gap-4 lg:grid-cols-[230px_minmax(0,1fr)_minmax(0,1fr)]">
+            {/* Section navigation */}
+            <aside
+              className={cn(
+                'rounded-lg border bg-card p-3 lg:block',
+                mobilePane === 'preview' && 'hidden',
+              )}
+            >
+              <SectionNav
+                sectionOrder={sectionOrder}
+                hiddenSections={hiddenSections}
+                activeSection={activeSection}
+                content={watchedContent}
+                errorSections={errorSections}
+                onSelect={(section) => {
+                  setActiveSection(section);
+                  setMobilePane('edit');
+                }}
+                onReorder={handleReorderSections}
+                onToggleVisibility={(section: OrderableSectionKey) =>
+                  handleToggleSectionVisibility(section)
+                }
+              />
+            </aside>
 
-          {/* Active section form editor */}
-          <section
-            aria-label="Resume section editor"
-            className={cn(
-              'min-w-0 rounded-lg border bg-card p-5 lg:block',
-              mobilePane === 'preview' && 'hidden',
-            )}
-          >
-            <SectionEditorPanel
-              activeSection={activeSection}
-              isHidden={hiddenSections.includes(activeSection)}
-              onToggleVisibility={handleToggleSectionVisibility}
-            />
-          </section>
+            {/* Active section form editor */}
+            <section
+              aria-label="Resume section editor"
+              className={cn(
+                'min-w-0 rounded-lg border bg-card p-5 lg:block',
+                mobilePane === 'preview' && 'hidden',
+              )}
+            >
+              <SectionEditorPanel
+                activeSection={activeSection}
+                isHidden={hiddenSections.includes(activeSection)}
+                onToggleVisibility={handleToggleSectionVisibility}
+              />
+            </section>
 
-          {/* Live HTML Draft Preview */}
-          <section
-            aria-label="Resume preview panel"
-            className={cn('min-w-0 lg:block', mobilePane === 'edit' && 'hidden')}
-          >
-            <ResumeDraftPreview content={watchedContent} design={design} />
-          </section>
-        </div>
+            {/* Live HTML Draft Preview */}
+            <section
+              aria-label="Resume preview panel"
+              className={cn('min-w-0 lg:block', mobilePane === 'edit' && 'hidden')}
+            >
+              <ResumeDraftPreview content={watchedContent} design={design} />
+            </section>
+          </div>
+        ) : (
+          <div className="grid gap-4 lg:grid-cols-[380px_minmax(0,1fr)]">
+            <section
+              aria-label="Design customization panel"
+              className={cn(
+                'min-w-0 rounded-lg border bg-card p-5 lg:block',
+                mobilePane === 'preview' && 'hidden',
+              )}
+            >
+              <DesignCustomizationPanel
+                design={design}
+                onChange={handleDesignChange}
+                onOpenGallery={() => setGalleryOpen(true)}
+                onResetDefaults={handleResetDesignDefaults}
+              />
+            </section>
+
+            <section
+              aria-label="Resume preview panel"
+              className={cn('min-w-0 lg:block', mobilePane === 'edit' && 'hidden')}
+            >
+              <ResumeDraftPreview content={watchedContent} design={design} />
+            </section>
+          </div>
+        )}
+
+        <TemplateGalleryDialog
+          open={galleryOpen}
+          onOpenChange={setGalleryOpen}
+          currentDesign={design}
+          content={watchedContent}
+          onSelectTemplate={handleSelectTemplate}
+        />
 
         <ConflictResolutionDialog
           conflict={autosave.conflictInfo}

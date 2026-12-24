@@ -4,6 +4,7 @@ import {
   FileText,
   FolderKanban,
   LayoutDashboard,
+  LayoutGrid,
   LogOut,
   Menu,
   PanelLeftClose,
@@ -29,6 +30,7 @@ interface WorkspaceLayoutProps {
 const NAV_ITEMS = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/resumes', label: 'Resumes', icon: FolderKanban },
+  { to: '/templates', label: 'Templates', icon: LayoutGrid },
   { to: '/settings', label: 'Account Settings', icon: Settings },
   { to: '/system', label: 'System Status', icon: Activity },
 ] as const;

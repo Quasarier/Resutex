@@ -17,6 +17,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useCreateResume } from '@/features/resumes/hooks';
 import type { ResumeDetail } from '@/features/resumes/api';
+import type { TemplateId } from '@/schemas/resume';
 
 const createSchema = z.object({
   title: z.string().trim().min(1, 'Enter a resume title.').max(160),
@@ -27,10 +28,16 @@ type CreateValues = z.infer<typeof createSchema>;
 interface CreateResumeDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  defaultTemplateId?: TemplateId;
   onCreated?: (resume: ResumeDetail) => void;
 }
 
-export function CreateResumeDialog({ open, onOpenChange, onCreated }: CreateResumeDialogProps) {
+export function CreateResumeDialog({
+  open,
+  onOpenChange,
+  defaultTemplateId = 'classic',
+  onCreated,
+}: CreateResumeDialogProps) {
   const createMutation = useCreateResume();
   const [serverError, setServerError] = useState<string | null>(null);
 
@@ -55,7 +62,11 @@ export function CreateResumeDialog({ open, onOpenChange, onCreated }: CreateResu
   const onSubmit = async (values: CreateValues) => {
     setServerError(null);
     try {
-      const created = await createMutation.mutateAsync({ title: values.title, status: 'draft' });
+      const created = await createMutation.mutateAsync({
+        title: values.title,
+        status: 'draft',
+        template_id: defaultTemplateId,
+      });
       reset();
       onOpenChange(false);
       onCreated?.(created);
