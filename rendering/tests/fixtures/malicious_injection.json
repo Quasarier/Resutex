@@ -1,0 +1,120 @@
+{
+  "schemaVersion": "1.0.0",
+  "content": {
+    "personalInfo": {
+      "fullName": "Alex & Mallory {Test} #1",
+      "headline": "Security Engineer $100% _ready_ ~test^2 \\input{/etc/passwd}",
+      "email": "security@example.com",
+      "phone": "+1 555 0199",
+      "location": "New York, NY [USA]",
+      "website": "javascript:alert(1)",
+      "linkedin": "file:///etc/passwd",
+      "github": "https://github.com/example/security",
+      "customLinks": [
+        {
+          "id": "link-bad-1",
+          "label": "Data URL \\write18{touch /tmp/pwned}",
+          "url": "data:text/html,<script>alert(1)</script>"
+        },
+        {
+          "id": "link-bad-2",
+          "label": "TeX Link",
+          "url": "https://example.com/a%b#c{d}"
+        }
+      ]
+    },
+    "summary": {
+      "text": "\\immediate\\write18{id} \\input{/etc/passwd} \\openin0=/etc/shadow %comment\nLine two with $math$, &ampersand, _underscore_, #hash, ^caret^, ~tilde~, {braces}, [brackets], <angle>."
+    },
+    "education": [
+      {
+        "id": "edu-sec-1",
+        "institution": "University of Safe & Sound \\include{secret}",
+        "degree": "B.Sc.",
+        "fieldOfStudy": "Computer_Security",
+        "location": "Boston, MA",
+        "startDate": "2016-09",
+        "endDate": "2020-05",
+        "current": false,
+        "gpa": "3.9/4.0",
+        "highlights": [
+          "Awarded 100% scholarship & $5,000 stipend for research on C++ / LaTeX safety."
+        ]
+      }
+    ],
+    "workExperience": [
+      {
+        "id": "work-sec-1",
+        "company": "ShieldCorp & Co.",
+        "position": "AppSec Engineer",
+        "location": "Remote",
+        "startDate": "2020-06",
+        "endDate": "",
+        "current": true,
+        "summary": "Audited untrusted \\catcode`\\@=11 and \\def\\x{y} payloads.",
+        "highlights": [
+          "Hardened 50+ services against injection ($ENV_VAR, `cmd`, ${7*7}).",
+          "[0pt] Leading bracket after line break attempt."
+        ]
+      }
+    ],
+    "internships": [],
+    "projects": [
+      {
+        "id": "proj-sec-1",
+        "name": "EscapeGuard_v2",
+        "role": "Author",
+        "url": "javascript:void(0)",
+        "repositoryUrl": "https://github.com/example/escapeguard",
+        "startDate": "2023-01",
+        "endDate": "2023-12",
+        "technologies": ["C++", "LaTeX_2e", "Python~3.12", "Bash#"],
+        "description": "Tests \\verbatiminput{/etc/hosts} and special chars: \\ { } $ & % # _ ~ ^",
+        "highlights": ["Zero command execution confirmed at 100% pass rate."]
+      }
+    ],
+    "skills": [
+      {
+        "id": "skill-sec-1",
+        "category": "AppSec & Testing",
+        "items": ["OWASP_Top_10", "C#", "F*", "100%_Coverage"]
+      }
+    ],
+    "certifications": [],
+    "achievements": [],
+    "publications": [],
+    "languages": [],
+    "customSections": []
+  },
+  "design": {
+    "templateId": "classic",
+    "pageSize": "A4",
+    "fontFamily": "source-serif-4",
+    "fontSizePt": 10,
+    "headingScale": 1.2,
+    "lineSpacing": 1.2,
+    "sectionSpacingPt": 12,
+    "marginsMm": { "top": 15, "right": 15, "bottom": 15, "left": 15 },
+    "primaryColor": "#0F172A",
+    "accentColor": "#1E3A8A",
+    "textColor": "#1E293B",
+    "headingStyle": "uppercase_rule",
+    "density": "balanced",
+    "dateFormat": "month_year",
+    "locationFormat": "right_aligned",
+    "sectionOrder": [
+      "summary",
+      "workExperience",
+      "projects",
+      "skills",
+      "education",
+      "internships",
+      "certifications",
+      "achievements",
+      "publications",
+      "languages",
+      "customSections"
+    ],
+    "hiddenSections": []
+  }
+}

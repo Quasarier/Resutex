@@ -1,0 +1,233 @@
+{
+  "schemaVersion": "1.0.0",
+  "content": {
+    "personalInfo": {
+      "fullName": "Elena Vance",
+      "headline": "VP of Engineering — Platform & Infrastructure",
+      "email": "elena.vance@example.com",
+      "phone": "+1 415 555 0188",
+      "location": "San Francisco, CA",
+      "website": "https://elenavance.example.com",
+      "linkedin": "https://linkedin.com/in/elena-vance",
+      "github": "https://github.com/elena-vance",
+      "customLinks": []
+    },
+    "summary": {
+      "text": "Engineering executive with 16 years leading distributed systems, database reliability, developer experience, and security-critical rendering platforms at scale. Proven record aligning architecture strategy with measurable business reliability across global organizations."
+    },
+    "education": [
+      {
+        "id": "edu-mp-1",
+        "institution": "Stanford University",
+        "degree": "M.S.",
+        "fieldOfStudy": "Computer Science",
+        "location": "Stanford, CA",
+        "startDate": "2008-09",
+        "endDate": "2010-06",
+        "current": false,
+        "gpa": "3.9/4.0",
+        "highlights": ["Specialization in Systems Architecture and Formal Verification."]
+      },
+      {
+        "id": "edu-mp-2",
+        "institution": "UC Berkeley",
+        "degree": "B.S.",
+        "fieldOfStudy": "EECS",
+        "location": "Berkeley, CA",
+        "startDate": "2004-09",
+        "endDate": "2008-05",
+        "current": false,
+        "gpa": "3.85/4.0",
+        "highlights": ["Regents Scholar and Teaching Assistant for Operating Systems."]
+      }
+    ],
+    "workExperience": [
+      {
+        "id": "w-mp-1",
+        "company": "Helios Cloud Systems",
+        "position": "VP of Platform Engineering",
+        "location": "San Francisco, CA",
+        "startDate": "2022-01",
+        "endDate": "",
+        "current": true,
+        "summary": "Directed 85 engineers across compute, storage, observability, and document rendering infrastructure.",
+        "highlights": [
+          "Cut global p99 API latency from 420ms to 110ms through read-replica routing and query optimization.",
+          "Reduced annual cloud spend by $3.2M via multi-region rightsizing and container packing.",
+          "Established formal SRE SLO framework raising tier-1 availability from 99.92% to 99.995%.",
+          "Led SOC 2 Type II and ISO 27001 readiness across 40 production microservices."
+        ]
+      },
+      {
+        "id": "w-mp-2",
+        "company": "Meridian Data Labs",
+        "position": "Senior Director of Infrastructure",
+        "location": "Seattle, WA",
+        "startDate": "2019-03",
+        "endDate": "2021-12",
+        "current": false,
+        "summary": "Scaled ingestion and batch processing pipelines from 1B to 28B daily events.",
+        "highlights": [
+          "Architected zero-downtime migration from legacy monolith to event-driven services.",
+          "Mentored 9 engineering managers and standardized architecture review records.",
+          "Cut CI/CD lead time from 48 minutes to 9 minutes with remote build caching.",
+          "Reduced on-call incident fatigue by 57% via automated canary rollbacks."
+        ]
+      },
+      {
+        "id": "w-mp-3",
+        "company": "Cascade Financial Tech",
+        "position": "Principal Systems Engineer",
+        "location": "Seattle, WA",
+        "startDate": "2016-05",
+        "endDate": "2019-02",
+        "current": false,
+        "summary": "Owned distributed ledger storage and regulatory PDF statement pipelines.",
+        "highlights": [
+          "Built isolated PDF rendering pipeline generating 12M monthly statements with checksum verification.",
+          "Designed idempotent retry queues handling peak month-end bursts of 5,000 jobs/sec.",
+          "Implemented cryptographic audit logs verifying tamper-evident artifact storage."
+        ]
+      },
+      {
+        "id": "w-mp-4",
+        "company": "Pacific Compute Corp",
+        "position": "Staff Software Engineer",
+        "location": "Mountain View, CA",
+        "startDate": "2013-02",
+        "endDate": "2016-04",
+        "current": false,
+        "summary": "Developed container scheduling algorithms and cluster health daemons.",
+        "highlights": [
+          "Improved cluster utilization by 28% with bin-packing placement heuristics.",
+          "Eliminated cascading retry storms with adaptive circuit breakers.",
+          "Authored internal RPC tracing library adopted by 60+ product teams."
+        ]
+      },
+      {
+        "id": "w-mp-5",
+        "company": "Vertex Robotics",
+        "position": "Software Engineer II",
+        "location": "Palo Alto, CA",
+        "startDate": "2010-07",
+        "endDate": "2013-01",
+        "current": false,
+        "summary": "Implemented telemetry ingestion and deterministic simulation replay tooling.",
+        "highlights": [
+          "Reduced simulation replay variance to zero across Linux build nodes.",
+          "Automated nightly hardware-in-the-loop regression suites."
+        ]
+      }
+    ],
+    "internships": [
+      {
+        "id": "int-mp-1",
+        "company": "Bay Area Research Center",
+        "role": "Systems Research Intern",
+        "location": "Berkeley, CA",
+        "startDate": "2009-06",
+        "endDate": "2009-09",
+        "current": false,
+        "summary": "Evaluated lock-free queue structures on multi-socket Linux servers.",
+        "highlights": ["Improved throughput 2.1x under high contention benchmarks."]
+      }
+    ],
+    "projects": [
+      {
+        "id": "proj-mp-1",
+        "name": "TraceKit",
+        "role": "Creator",
+        "url": "https://example.com/tracekit",
+        "repositoryUrl": "https://github.com/elena-vance/tracekit",
+        "startDate": "2021-01",
+        "endDate": "2024-06",
+        "technologies": ["Go", "Python", "OpenTelemetry", "PostgreSQL"],
+        "description": "Lightweight distributed tracing collector and anomaly detector.",
+        "highlights": ["4,200+ GitHub stars and 35 community contributors."]
+      },
+      {
+        "id": "proj-mp-2",
+        "name": "DeterministicTeX",
+        "role": "Maintainer",
+        "url": "https://example.com/dettex",
+        "repositoryUrl": "https://github.com/elena-vance/dettex",
+        "startDate": "2022-04",
+        "endDate": "2024-01",
+        "technologies": ["Python", "XeLaTeX", "Docker", "Linux"],
+        "description": "Hardened container recipes for reproducible academic and career PDF builds.",
+        "highlights": ["Supports SOURCE_DATE_EPOCH verification and offline font auditing."]
+      }
+    ],
+    "skills": [
+      { "id": "sk-mp-1", "category": "Languages", "items": ["Python", "Go", "TypeScript", "SQL", "Rust", "C++"] },
+      { "id": "sk-mp-2", "category": "Data & Messaging", "items": ["PostgreSQL", "Redis", "Kafka", "ClickHouse"] },
+      { "id": "sk-mp-3", "category": "Infrastructure", "items": ["Kubernetes", "Docker", "Terraform", "Linux", "AWS", "GCP"] },
+      { "id": "sk-mp-4", "category": "Leadership", "items": ["Org Scaling", "SLO Design", "Security Reviews", "Hiring"] }
+    ],
+    "certifications": [
+      { "id": "c-mp-1", "name": "AWS Certified Solutions Architect — Professional", "issuer": "AWS", "issueDate": "2023-04", "expirationDate": "2026-04", "credentialId": "SAP-001", "url": "" },
+      { "id": "c-mp-2", "name": "Certified Kubernetes Security Specialist (CKS)", "issuer": "CNCF", "issueDate": "2022-09", "expirationDate": "2025-09", "credentialId": "CKS-224", "url": "" }
+    ],
+    "achievements": [
+      { "id": "a-mp-1", "title": "Distinguished Speaker — QCon San Francisco", "issuer": "InfoQ", "date": "2023-11", "description": "Keynote on sandboxing untrusted document rendering pipelines at enterprise scale." },
+      { "id": "a-mp-2", "title": "Engineering Leadership Award", "issuer": "Helios Cloud", "date": "2024-02", "description": "Recognized for sustaining 99.995% availability through 4x traffic growth." }
+    ],
+    "publications": [
+      { "id": "p-mp-1", "title": "Tamper-Evident Build Pipelines for Regulated Document Systems", "publisher": "ACM Queue", "releaseDate": "2023-06", "url": "https://example.com/acm-queue", "authors": ["E. Vance", "M. Patel"], "summary": "Case study of content-hash artifact caching and offline TeX isolation." },
+      { "id": "p-mp-2", "title": "Adaptive Backpressure in Multi-Tenant Job Queues", "publisher": "USENIX SREcon", "releaseDate": "2021-10", "url": "https://example.com/srecon", "authors": ["E. Vance"], "summary": "Practical queue fairness strategies under bursty render workloads." }
+    ],
+    "languages": [
+      { "id": "l-mp-1", "language": "English", "proficiency": "Native" },
+      { "id": "l-mp-2", "language": "French", "proficiency": "Professional" }
+    ],
+    "customSections": [
+      {
+        "id": "cs-mp-1",
+        "title": "Advisory & Board Roles",
+        "items": [
+          {
+            "id": "csi-mp-1",
+            "title": "Technical Advisor",
+            "subtitle": "OpenDoc Foundation",
+            "dateRange": "2022 – Present",
+            "location": "Remote",
+            "url": "https://example.com/opendoc",
+            "description": "Advising on open-source document accessibility and permissive licensing.",
+            "highlights": ["Reviewed quarterly security audits and reproducible build specs."]
+          }
+        ]
+      }
+    ]
+  },
+  "design": {
+    "templateId": "academic",
+    "pageSize": "A4",
+    "fontFamily": "liberation-serif",
+    "fontSizePt": 10,
+    "headingScale": 1.25,
+    "lineSpacing": 1.3,
+    "sectionSpacingPt": 16,
+    "marginsMm": { "top": 18, "right": 18, "bottom": 18, "left": 18 },
+    "primaryColor": "#111827",
+    "accentColor": "#7C2D12",
+    "textColor": "#1F2937",
+    "headingStyle": "underline",
+    "density": "comfortable",
+    "dateFormat": "month_year",
+    "locationFormat": "right_aligned",
+    "sectionOrder": [
+      "summary",
+      "workExperience",
+      "education",
+      "publications",
+      "projects",
+      "skills",
+      "certifications",
+      "achievements",
+      "internships",
+      "languages",
+      "customSections"
+    ],
+    "hiddenSections": []
+  }
+}

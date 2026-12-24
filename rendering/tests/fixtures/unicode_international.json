@@ -1,0 +1,98 @@
+{
+  "schemaVersion": "1.0.0",
+  "content": {
+    "personalInfo": {
+      "fullName": "Zoë Müller-Łukaszewski",
+      "headline": "Principal Architect — Distributed Systems & NLP",
+      "email": "zoe.muller@example.org",
+      "phone": "+49 30 5550 1234",
+      "location": "München, Deutschland · Côte d’Azur",
+      "website": "https://zoemuller.example.org",
+      "linkedin": "",
+      "github": "",
+      "customLinks": []
+    },
+    "summary": {
+      "text": "Research engineer experienced across Zürich, Montréal, Kraków, and São Paulo — building résumé & CV pipelines with accurate typographic ligatures, € / £ / ¥ notation, and em-dashes."
+    },
+    "education": [
+      {
+        "id": "edu-u-1",
+        "institution": "École Polytechnique Fédérale de Lausanne",
+        "degree": "Dr. ès sciences",
+        "fieldOfStudy": "Informatique",
+        "location": "Lausanne, Suisse",
+        "startDate": "2015-09",
+        "endDate": "2019-06",
+        "current": false,
+        "gpa": "5.8/6.0",
+        "highlights": ["Développement d’un moteur typographique déterministe."]
+      }
+    ],
+    "workExperience": [
+      {
+        "id": "work-u-1",
+        "company": "StraßeTech GmbH",
+        "position": "Staff Engineer",
+        "location": "Berlin, Deutschland",
+        "startDate": "2020-01",
+        "endDate": "",
+        "current": true,
+        "summary": "Reduced annual cloud expenditure by €240,000 across 14 European clusters.",
+        "highlights": [
+          "Coordinated cross-functional teams in Gdańsk, Prague, and Göteborg.",
+          "Maintained 99.99% availability with zero data-loss incidents."
+        ]
+      }
+    ],
+    "internships": [],
+    "projects": [],
+    "skills": [
+      {
+        "id": "sk-u-1",
+        "category": "Languages & Tooling",
+        "items": ["Python", "Rust", "SQL", "XeLaTeX"]
+      }
+    ],
+    "certifications": [],
+    "achievements": [],
+    "publications": [],
+    "languages": [
+      { "id": "lang-u-1", "language": "Français", "proficiency": "Native" },
+      { "id": "lang-u-2", "language": "Deutsch", "proficiency": "Fluent" },
+      { "id": "lang-u-3", "language": "Polski", "proficiency": "Conversational" }
+    ],
+    "customSections": []
+  },
+  "design": {
+    "templateId": "minimal",
+    "pageSize": "A4",
+    "fontFamily": "inter",
+    "fontSizePt": 9.5,
+    "headingScale": 1.2,
+    "lineSpacing": 1.25,
+    "sectionSpacingPt": 14,
+    "marginsMm": { "top": 18, "right": 18, "bottom": 18, "left": 18 },
+    "primaryColor": "#18181B",
+    "accentColor": "#52525B",
+    "textColor": "#27272A",
+    "headingStyle": "clean",
+    "density": "comfortable",
+    "dateFormat": "month_year",
+    "locationFormat": "inline",
+    "sectionOrder": [
+      "summary",
+      "workExperience",
+      "education",
+      "skills",
+      "languages",
+      "internships",
+      "projects",
+      "certifications",
+      "achievements",
+      "publications",
+      "customSections"
+    ],
+    "hiddenSections": []
+  }
+}
