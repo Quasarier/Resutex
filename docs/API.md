@@ -49,6 +49,17 @@ Every endpoint requires Bearer authentication and enforces strict row-level owne
 | `GET` | `/api/resumes` | Lists user resumes with `search`, `status`, `sort`, `limit`, `offset`, plus real SQL aggregate `stats`. |
 | `POST` | `/api/resumes` | Creates canonical v1 resume record and initial `resume_versions` snapshot (`201`). |
 | `GET` | `/api/resumes/{resume_id}` | Retrieves full resume record (`content`, `design`, `version_count`). |
-| `PATCH` | `/api/resumes/{resume_id}` | Updates `title` and/or `status` (`draft`/`active`/`archived`), incrementing `revision`. |
+| `PATCH` | `/api/resumes/{resume_id}` | Updates `title`, `status`, `content`, and/or `design` with optional `expected_revision` optimistic concurrency. Returns `409` (`error.code = "revision_conflict"`, `details.current_revision`) on stale writes; returns updated `ResumeDetailResponse`. |
 | `POST` | `/api/resumes/{resume_id}/duplicate` | Deep-copies resume into a new `draft` with its own initial version snapshot (`201`). |
 | `DELETE` | `/api/resumes/{resume_id}` | Permanently deletes resume and cascades its versions (`204`). |
+
+## Resume Version History (Phase 3)
+
+All endpoints require Bearer authentication and enforce ownership (`404` for missing or cross-user resources).
+
+| Method | Path | Description |
+| :--- | :--- | :--- |
+| `GET` | `/api/resumes/{resume_id}/versions` | Lists saved resume snapshots ordered newest-first (`version_number DESC`). |
+| `POST` | `/api/resumes/{resume_id}/versions` | Creates a snapshot of the current resume `content` and `design` with optional `label` (`201`). |
+| `GET` | `/api/resumes/{resume_id}/versions/{version_id}` | Retrieves full snapshot content and design. |
+| `POST` | `/api/resumes/{resume_id}/versions/{version_id}/restore` | Checks optional `expected_revision` (`409` on conflict), creates an automatic safety backup snapshot of current state, restores target snapshot, and increments `revision`. |
