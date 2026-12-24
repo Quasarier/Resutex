@@ -1,4 +1,5 @@
 import { apiFetch } from '@/lib/api';
+import type { ResumeContent, ResumeDesign } from '@/schemas/resume';
 
 export type ResumeStatus = 'draft' | 'active' | 'archived';
 export type ResumeSortOption = 'updated_desc' | 'updated_asc' | 'created_desc' | 'title_asc';
@@ -16,8 +17,8 @@ export interface ResumeSummary {
 }
 
 export interface ResumeDetail extends ResumeSummary {
-  content: Record<string, unknown>;
-  design: Record<string, unknown>;
+  content: ResumeContent;
+  design: ResumeDesign;
   version_count: number;
 }
 
@@ -41,6 +42,32 @@ export interface ResumeListParams {
   sort?: ResumeSortOption;
   limit?: number;
   offset?: number;
+}
+
+export interface ResumeUpdatePayload {
+  title?: string;
+  status?: ResumeStatus;
+  content?: ResumeContent;
+  design?: ResumeDesign;
+  expected_revision?: number;
+}
+
+export interface ResumeVersionSummary {
+  id: string;
+  resume_id: string;
+  version_number: number;
+  label: string | null;
+  created_at: string;
+}
+
+export interface ResumeVersionDetail extends ResumeVersionSummary {
+  content: ResumeContent;
+  design: ResumeDesign;
+}
+
+export interface ResumeVersionListResponse {
+  items: ResumeVersionSummary[];
+  total: number;
 }
 
 export function listResumes(params: ResumeListParams = {}): Promise<ResumeListResponse> {
@@ -81,9 +108,9 @@ export function createResume(payload: {
 
 export function updateResume(
   resumeId: string,
-  payload: { title?: string; status?: ResumeStatus },
-): Promise<ResumeSummary> {
-  return apiFetch<ResumeSummary>(`/resumes/${encodeURIComponent(resumeId)}`, {
+  payload: ResumeUpdatePayload,
+): Promise<ResumeDetail> {
+  return apiFetch<ResumeDetail>(`/resumes/${encodeURIComponent(resumeId)}`, {
     method: 'PATCH',
     body: JSON.stringify(payload),
   });
@@ -99,4 +126,41 @@ export function deleteResume(resumeId: string): Promise<void> {
   return apiFetch<void>(`/resumes/${encodeURIComponent(resumeId)}`, {
     method: 'DELETE',
   });
+}
+
+export function listResumeVersions(resumeId: string): Promise<ResumeVersionListResponse> {
+  return apiFetch<ResumeVersionListResponse>(`/resumes/${encodeURIComponent(resumeId)}/versions`);
+}
+
+export function createResumeVersion(
+  resumeId: string,
+  label?: string,
+): Promise<ResumeVersionSummary> {
+  return apiFetch<ResumeVersionSummary>(`/resumes/${encodeURIComponent(resumeId)}/versions`, {
+    method: 'POST',
+    body: JSON.stringify({ label: label?.trim() || null }),
+  });
+}
+
+export function getResumeVersion(
+  resumeId: string,
+  versionId: string,
+): Promise<ResumeVersionDetail> {
+  return apiFetch<ResumeVersionDetail>(
+    `/resumes/${encodeURIComponent(resumeId)}/versions/${encodeURIComponent(versionId)}`,
+  );
+}
+
+export function restoreResumeVersion(
+  resumeId: string,
+  versionId: string,
+  expectedRevision?: number,
+): Promise<ResumeDetail> {
+  return apiFetch<ResumeDetail>(
+    `/resumes/${encodeURIComponent(resumeId)}/versions/${encodeURIComponent(versionId)}/restore`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ expected_revision: expectedRevision ?? null }),
+    },
+  );
 }

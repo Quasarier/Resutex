@@ -15,12 +15,14 @@ const NO_REFRESH_PATHS = new Set([
 export class ApiError extends Error {
   public readonly status: number;
   public readonly code: string;
+  public readonly details?: unknown;
 
-  constructor(message: string, status: number, code = 'api_error') {
+  constructor(message: string, status: number, code = 'api_error', details?: unknown) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
+    this.details = details;
   }
 }
 
@@ -107,15 +109,17 @@ async function tryRefreshAccessToken(): Promise<boolean> {
 async function parseErrorResponse(response: Response): Promise<ApiError> {
   let message = `Request failed with status ${response.status}`;
   let code = `http_${response.status}`;
+  let details: unknown = undefined;
   try {
     const data = (await response.json()) as {
-      error?: { code?: string; message?: string };
+      error?: { code?: string; message?: string; details?: unknown };
       status?: string;
       database?: string;
     };
     if (data.error?.message) {
       message = data.error.message;
       code = data.error.code ?? code;
+      details = data.error.details;
     } else if (data.status === 'degraded') {
       message = `Service degraded (database: ${data.database ?? 'unknown'})`;
       code = 'service_degraded';
@@ -123,7 +127,7 @@ async function parseErrorResponse(response: Response): Promise<ApiError> {
   } catch {
     // Keep fallback error message when response body is not JSON.
   }
-  return new ApiError(message, response.status, code);
+  return new ApiError(message, response.status, code, details);
 }
 
 export async function apiFetch<T>(

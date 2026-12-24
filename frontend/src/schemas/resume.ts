@@ -221,6 +221,8 @@ export const resumeDocumentV1Schema = z
   })
   .strict();
 
+export type ResumeContent = z.infer<typeof resumeContentSchema>;
+export type ResumeDesign = z.infer<typeof resumeDesignSchema>;
 export type ResumeDocumentV1 = z.infer<typeof resumeDocumentV1Schema>;
 
 export function createEmptyResumeDocument(): ResumeDocumentV1 {
