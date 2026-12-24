@@ -317,9 +317,17 @@
       "additionalProperties": false,
       "required": ["templateId", "pageSize", "fontFamily", "fontSizePt", "headingScale", "lineSpacing", "sectionSpacingPt", "marginsMm", "accentColor"],
       "properties": {
-        "templateId": { "type": "string", "minLength": 1, "default": "classic" },
+        "templateId": {
+          "type": "string",
+          "enum": ["classic", "academic", "modern", "minimal", "technical", "compact"],
+          "default": "classic"
+        },
         "pageSize": { "type": "string", "enum": ["A4", "Letter"], "default": "A4" },
-        "fontFamily": { "type": "string", "minLength": 1, "default": "inter" },
+        "fontFamily": {
+          "type": "string",
+          "enum": ["inter", "source-serif-4", "ibm-plex-sans", "jetbrains-mono", "liberation-serif", "tex-gyre-heros"],
+          "default": "inter"
+        },
         "fontSizePt": { "type": "number", "minimum": 8.5, "maximum": 12, "default": 10 },
         "headingScale": { "type": "number", "minimum": 1.0, "maximum": 1.6, "default": 1.2 },
         "lineSpacing": { "type": "number", "minimum": 1.0, "maximum": 1.6, "default": 1.15 },
@@ -329,6 +337,36 @@
           "type": "string",
           "pattern": "^#[0-9A-Fa-f]{6}$",
           "default": "#1E3A8A"
+        },
+        "primaryColor": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "default": "#0F172A"
+        },
+        "textColor": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "default": "#1E293B"
+        },
+        "headingStyle": {
+          "type": "string",
+          "enum": ["underline", "uppercase_rule", "left_bar", "clean", "pill"],
+          "default": "underline"
+        },
+        "density": {
+          "type": "string",
+          "enum": ["comfortable", "balanced", "compact"],
+          "default": "balanced"
+        },
+        "dateFormat": {
+          "type": "string",
+          "enum": ["month_year", "iso", "year_only"],
+          "default": "month_year"
+        },
+        "locationFormat": {
+          "type": "string",
+          "enum": ["inline", "right_aligned", "below"],
+          "default": "right_aligned"
         },
         "sectionOrder": {
           "type": "array",

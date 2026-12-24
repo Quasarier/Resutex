@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "1.0.0",
+  "content": {
+    "personalInfo": { "fullName": "Invalid Design" },
+    "summary": { "text": "" }
+  },
+  "design": {
+    "templateId": "neon-rainbow",
+    "pageSize": "A4",
+    "fontFamily": "comic-sans",
+    "fontSizePt": 10,
+    "headingScale": 1.2,
+    "lineSpacing": 1.15,
+    "sectionSpacingPt": 12,
+    "marginsMm": { "top": 15, "right": 15, "bottom": 15, "left": 15 },
+    "primaryColor": "not-a-hex",
+    "accentColor": "#1E3A8A",
+    "density": "ultra"
+  }
+}

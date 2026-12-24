@@ -1,0 +1,65 @@
+{
+  "schemaVersion": "1.0.0",
+  "content": {
+    "personalInfo": {
+      "fullName": "Elena Novak",
+      "headline": "Principal Product Engineer",
+      "email": "elena.novak@example.com",
+      "phone": "+49 30 5550 1920",
+      "location": "Berlin, Germany",
+      "website": "https://elena.example.com",
+      "linkedin": "https://linkedin.com/in/elena-novak",
+      "github": "https://github.com/elena-novak",
+      "customLinks": []
+    },
+    "summary": {
+      "text": "Engineering leader combining product systems architecture with calm, readable documentation."
+    },
+    "education": [],
+    "workExperience": [],
+    "internships": [],
+    "projects": [],
+    "skills": [],
+    "certifications": [],
+    "achievements": [],
+    "publications": [],
+    "languages": [],
+    "customSections": []
+  },
+  "design": {
+    "templateId": "modern",
+    "pageSize": "Letter",
+    "fontFamily": "source-serif-4",
+    "fontSizePt": 9.5,
+    "headingScale": 1.3,
+    "lineSpacing": 1.25,
+    "sectionSpacingPt": 14,
+    "marginsMm": {
+      "top": 14,
+      "right": 16,
+      "bottom": 14,
+      "left": 16
+    },
+    "primaryColor": "#0F172A",
+    "accentColor": "#0F766E",
+    "textColor": "#334155",
+    "headingStyle": "left_bar",
+    "density": "comfortable",
+    "dateFormat": "month_year",
+    "locationFormat": "below",
+    "sectionOrder": [
+      "summary",
+      "workExperience",
+      "projects",
+      "skills",
+      "education",
+      "internships",
+      "certifications",
+      "achievements",
+      "publications",
+      "languages",
+      "customSections"
+    ],
+    "hiddenSections": ["internships"]
+  }
+}
