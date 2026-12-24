@@ -2,8 +2,8 @@
 
 Living technical documentation maintained as each corresponding phase lands:
 
-- `API.md` — REST API contract & authentication flows (Phase 2+)
-- `DATABASE.md` — PostgreSQL schema, indexes, migrations, and backup/restore runbook (Phase 2+)
+- [API.md](./API.md) — REST API contract & authentication flows (Phase 1–2)
+- [DATABASE.md](./DATABASE.md) — PostgreSQL schema, indexes, and Alembic migration guide (Phase 2)
 - `RENDERING_ENGINE.md` — XeLaTeX compilation pipeline, escaping, sandbox model, and Tectonic evaluation (Phase 5+)
 - `SECURITY.md` — Security architecture, threat model, and Phase 9 audit report (Phase 9+)
 

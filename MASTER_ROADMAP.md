@@ -2,7 +2,7 @@
 
 **Document Type:** Authoritative Implementation Progress Tracker  
 **Project:** Resutex — Full-Stack Resume Builder with LaTeX PDF Generation  
-**Current Status:** Phase 1 Completed — Ready for Phase 2  
+**Current Status:** Phase 2 Completed — Ready for Review & Phase 3  
 **Target Timeline:** 6–8 weeks (subject to scope confirmation; see §5)  
 **Source of Truth:**
 - Requirements: [MASTER_AI_AGENT_PROMPTS.md](./MASTER_AI_AGENT_PROMPTS.md)
@@ -31,7 +31,7 @@
 | Phase | Name | Status | Depends On | Primary Deliverables | Exit Gate |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **1** | Foundation and Architecture | `Completed` | Approved decisions | Monorepo, Vite/React shell, FastAPI, Postgres/Alembic, Shared Resume Schema v1, Docker Compose | Stack boots, `/api/health` OK, migrations run, FE↔BE wired |
-| **2** | Authentication and User Dashboard | `Not Started` | Phase 1 | Argon2id auth, rotating sessions, DB models (`users`, `resumes`, `resume_versions`), CRUD API, Dashboard UI | Ownership-enforced CRUD & auth verified on real DB |
+| **2** | Authentication and User Dashboard | `Completed` | Phase 1 | Argon2id auth, rotating sessions, DB models (`users`, `resumes`, `resume_versions`), CRUD API, Dashboard UI | Ownership-enforced CRUD & auth verified on real DB |
 | **3** | Structured Resume Editor | `Not Started` | Phase 2 | Split-screen editor, 12 structured sections, `dnd-kit` reorder, RHF+Zod, autosave + OCC, basic version history/list/restore | Zero data loss, autosave recovery & version restore work |
 | **4** | Template and Design System | `Not Started` | Phase 3 | Template registry, 6 distinct templates, design-token customization, Template Gallery, metadata API | All 6 templates switch cleanly without losing content |
 | **5** | LaTeX Document Rendering Engine | `Not Started` | Phase 1, Phase 4 | Isolated `rendering/` engine, XeLaTeX (offline TeX Live) + Tectonic eval, 6 `.tex` templates, escaper, PDF validator | All 6 compile safely with Unicode, escaping & sandbox limits |
@@ -137,37 +137,37 @@ Do **not** begin authentication, dashboard UI, or resume editing forms in Phase 
 
 ### PHASE 2 — Authentication and User Dashboard
 
-**Status:** `Not Started`  
+**Status:** `Completed`  
 **Objective:** Implement secure user authentication, ownership-enforced resume persistence, and the main SaaS application workspace.  
 **Prerequisites:** Phase 1 `Completed`.
 
 #### Tasks
-- [ ] **2.1 Database Models & Migrations**
+- [x] **2.1 Database Models & Migrations**
   - Implement SQLAlchemy models and Alembic migrations for: `users`, `refresh_tokens`, `password_reset_tokens`, `resumes`, `resume_versions`.
   - Use UUID primary keys, `JSONB` columns for `content` and `design`, `revision` integer for optimistic concurrency, strict foreign keys, cascade rules, and query indexes (`user_id`, `updated_at`, `email`).
-- [ ] **2.2 Authentication Backend**
+- [x] **2.2 Authentication Backend**
   - Implement Argon2id password hashing.
   - Implement register, login, token refresh (rotating opaque token stored SHA-256 hashed in DB with reuse detection), logout (revocation), and `GET /api/auth/me`.
   - Auth abstractions must support HttpOnly cookies, refresh rotation, and CSRF protection compatible with **both** Vercel same-origin `/api/*` rewrite proxy and custom shared-domain deployment (final domain decision deferred to Phase 10).
   - Implement password reset foundation (token generation, hashed persistence, expiration, validation endpoint; email transport interface pluggable).
   - Add FastAPI auth dependency and rate-limiting hook on auth endpoints.
-- [ ] **2.3 Resume Management API**
+- [x] **2.3 Resume Management API**
   - Implement ownership-enforced CRUD endpoints: create, list (paginated/sorted), retrieve, rename/update metadata, duplicate, delete.
   - Enforce `WHERE id = :resume_id AND user_id = :current_user_id` in the service/repository layer.
-- [ ] **2.4 Frontend Auth & Routing**
+- [x] **2.4 Frontend Auth & Routing**
   - Build login, registration, and password-reset request pages with RHF + Zod validation and clear error states.
   - Implement auth session store/bootstrap, protected route guards, and automatic token refresh handling.
-- [ ] **2.5 User Dashboard UI**
+- [x] **2.5 User Dashboard UI**
   - Build commercial-grade SaaS layout with navigation sidebar, account settings view, welcome header, real-API overview metrics (count, last updated), Create Resume action, recent resumes list/grid with status and actions (open, rename, duplicate, delete with confirmation).
   - Include polished loading, empty, and error states.
   - **No fake data:** Production dashboard displays strictly real backend data.
 
 #### Acceptance Criteria
-- [ ] Registration, login, refresh, logout, and protected routes work end-to-end.
-- [ ] Resume CRUD (create, rename, duplicate, delete, get, list) persists in PostgreSQL.
-- [ ] Cross-user access attempts (IDOR) are rejected with `403`/`404`.
-- [ ] All dashboard metrics and lists come from live backend APIs.
-- [ ] Auth and ownership integration tests pass against a real PostgreSQL test DB.
+- [x] Registration, login, refresh, logout, and protected routes work end-to-end.
+- [x] Resume CRUD (create, rename, duplicate, delete, get, list) persists in PostgreSQL.
+- [x] Cross-user access attempts (IDOR) are rejected with `403`/`404`.
+- [x] All dashboard metrics and lists come from live backend APIs.
+- [x] Auth and ownership integration tests pass against a real PostgreSQL test DB.
 
 ---
 
@@ -572,3 +572,38 @@ The following capabilities appear in **Part 1.2 (Product Objectives)** or **Part
 
 **12. Next Phase Readiness**
 - Ready to begin **Phase 2 — Authentication and User Dashboard** upon user authorization. No Phase 2 code has been written yet.
+
+---
+
+### PHASE COMPLETION REPORT — PHASE 2
+
+- **Phase Number:** 2
+- **Phase Name:** Authentication and User Dashboard
+- **Implementation Status:** Completed
+
+**1. Completed Work**
+- Implemented Argon2id password hashing, short-lived JWT access tokens, opaque rotating refresh tokens (SHA-256 hashed in DB with family reuse detection), HttpOnly refresh cookie + double-submit CSRF cookie + Origin validation compatible with both Vercel same-origin proxy and custom shared-domain deployment (finalized in Phase 10).
+- Added pluggable `EmailTransport` interface with single-use hashed password-reset foundation and non-enumerating request behavior.
+- Added SQLAlchemy 2.0 ORM models and Alembic migration `0002_auth_and_resumes` for `users`, `refresh_tokens`, `password_reset_tokens`, `resumes`, and `resume_versions`.
+- Implemented ownership-enforced Resume CRUD API (`list`, `create`, `get`, `patch`, `duplicate`, `delete`) returning real SQL aggregate stats, cross-user `404` protection, search/status filtering, sorting, and automatic initial version snapshots.
+- Built commercial SaaS frontend auth pages (`Login`, `Register`, `ForgotPassword`, `ResetPassword`), silent session bootstrap & single-flight refresh client, responsive collapsible `WorkspaceLayout`, live-data `DashboardPage`, `ResumesPage`, `ResumeDetailPage` (honest Phase 3 notice), `AccountSettingsPage` (profile + password change), and moved Phase 1 health diagnostics cleanly to `/system`.
+- Fixed a real `RequestValidationError` JSON serialization bug (`ValueError` inside `ctx.error`) in `backend/app/core/exceptions.py` using `jsonable_encoder` and updated deprecated `HTTP_422_UNPROCESSABLE_ENTITY` to `HTTP_422_UNPROCESSABLE_CONTENT`.
+- Authored `docs/API.md` and `docs/DATABASE.md`.
+
+**2. Database Changes**
+- Migration `0002_auth_and_resumes`: created `users`, `refresh_tokens`, `password_reset_tokens`, `resumes`, `resume_versions` with UUID PKs, JSONB `content`/`design`, `revision`, status check constraint, composite indexes, and cascade FKs. Verified `upgrade head` → `downgrade 0001_initial_foundation` → `upgrade head`.
+
+**3. Testing**
+- Backend static: `uv run ruff check .` (All checks passed), `uv run ruff format --check .` (39 files formatted), `uv run mypy app` (`Success: no issues found in 29 source files`).
+- Backend live PostgreSQL Pytest (`RUN_DB_TESTS=1`): `24 passed in 5.86s` (0 warnings) covering Argon2id, JWT expiry, register/login/me, duplicate email `409`, weak password `422`, CSRF rejection `403`, refresh rotation, reuse detection revoking family, logout revocation, profile/password update, single-use non-enumerating password reset, rate limit `429`, full Resume CRUD/stats/filtering, and cross-user IDOR isolation (`404`).
+- Frontend: `npm run typecheck` (`tsc -b --noEmit`, exit 0), `npm run lint` (exit 0), `npm run test:run` (`5 passed files, 18 passed tests`), `npm run build` (exit 0).
+- Live Docker Compose + Vite proxy smoke test: `GET :5173/api/health` (`ok`/`connected`) → `POST /api/auth/register` → `POST /api/resumes` → `GET /api/resumes` (`total=1 active=1`) → `DELETE /api/resumes/{id}` → CSRF-verified `POST /api/auth/logout` (`Signed out successfully.`), then cleanly torn down via `docker compose down`.
+
+**4. Known Issues**
+- In-memory sliding-window rate limiter will be swapped to Redis in Phase 6 when Redis joins the Compose stack.
+- React Router/AuthBootstrap tests emit benign `act(...)` stderr warnings (all 18 assertions pass); clean up in Phase 9 test hardening.
+- Vite build reports a >500 kB main chunk warning (`602.46 kB`, gzip `183.41 kB`); route-level lazy code splitting is scheduled for Phase 9 optimization.
+- Transitive `npm` audit advisories carried over from Phase 1 (`eslint`, `vitest`, `esbuild`); tracked for Phase 9 audit.
+
+**5. Next Phase Readiness**
+- **Ready for Phase 3 — Structured Resume Editor** after user review and manual Git commit. No Phase 3 code has been started.
