@@ -14,6 +14,45 @@ export const DEFAULT_SECTION_ORDER = [
   'customSections',
 ] as const;
 
+export const TEMPLATE_IDS = [
+  'classic',
+  'academic',
+  'modern',
+  'minimal',
+  'technical',
+  'compact',
+] as const;
+
+export const FONT_FAMILY_IDS = [
+  'inter',
+  'source-serif-4',
+  'ibm-plex-sans',
+  'jetbrains-mono',
+  'liberation-serif',
+  'tex-gyre-heros',
+] as const;
+
+export const HEADING_STYLES = [
+  'underline',
+  'uppercase_rule',
+  'left_bar',
+  'clean',
+  'pill',
+] as const;
+
+export const CONTENT_DENSITIES = ['comfortable', 'balanced', 'compact'] as const;
+export const DATE_FORMATS = ['month_year', 'iso', 'year_only'] as const;
+export const LOCATION_FORMATS = ['inline', 'right_aligned', 'below'] as const;
+
+export type TemplateId = (typeof TEMPLATE_IDS)[number];
+export type FontFamilyId = (typeof FONT_FAMILY_IDS)[number];
+export type HeadingStyle = (typeof HEADING_STYLES)[number];
+export type ContentDensity = (typeof CONTENT_DENSITIES)[number];
+export type DateFormat = (typeof DATE_FORMATS)[number];
+export type LocationFormat = (typeof LOCATION_FORMATS)[number];
+
+const HEX_COLOR_RE = /^#[0-9A-Fa-f]{6}$/;
+
 export const customLinkSchema = z
   .object({
     id: z.string().min(1),
@@ -199,15 +238,21 @@ export const marginsMmSchema = z
 
 export const resumeDesignSchema = z
   .object({
-    templateId: z.string().min(1),
+    templateId: z.enum(TEMPLATE_IDS),
     pageSize: z.enum(['A4', 'Letter']),
-    fontFamily: z.string().min(1),
+    fontFamily: z.enum(FONT_FAMILY_IDS),
     fontSizePt: z.number().min(8.5).max(12),
     headingScale: z.number().min(1.0).max(1.6),
     lineSpacing: z.number().min(1.0).max(1.6),
     sectionSpacingPt: z.number().min(6).max(24),
     marginsMm: marginsMmSchema,
-    accentColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
+    accentColor: z.string().regex(HEX_COLOR_RE),
+    primaryColor: z.string().regex(HEX_COLOR_RE).default('#0F172A'),
+    textColor: z.string().regex(HEX_COLOR_RE).default('#1E293B'),
+    headingStyle: z.enum(HEADING_STYLES).default('underline'),
+    density: z.enum(CONTENT_DENSITIES).default('balanced'),
+    dateFormat: z.enum(DATE_FORMATS).default('month_year'),
+    locationFormat: z.enum(LOCATION_FORMATS).default('right_aligned'),
     sectionOrder: z.array(z.string()).default([...DEFAULT_SECTION_ORDER]),
     hiddenSections: z.array(z.string()).default([]),
   })
@@ -255,13 +300,19 @@ export function createEmptyResumeDocument(): ResumeDocumentV1 {
     design: {
       templateId: 'classic',
       pageSize: 'A4',
-      fontFamily: 'inter',
+      fontFamily: 'source-serif-4',
       fontSizePt: 10,
       headingScale: 1.2,
-      lineSpacing: 1.15,
-      sectionSpacingPt: 12,
-      marginsMm: { top: 15, right: 15, bottom: 15, left: 15 },
+      lineSpacing: 1.2,
+      sectionSpacingPt: 13,
+      marginsMm: { top: 16, right: 16, bottom: 16, left: 16 },
+      primaryColor: '#0F172A',
       accentColor: '#1E3A8A',
+      textColor: '#1E293B',
+      headingStyle: 'uppercase_rule',
+      density: 'balanced',
+      dateFormat: 'month_year',
+      locationFormat: 'right_aligned',
       sectionOrder: [...DEFAULT_SECTION_ORDER],
       hiddenSections: [],
     },
