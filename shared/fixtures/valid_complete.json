@@ -1,0 +1,191 @@
+{
+  "schemaVersion": "1.0.0",
+  "content": {
+    "personalInfo": {
+      "fullName": "José García",
+      "headline": "Senior Software Engineer",
+      "email": "jose.garcia@example.com",
+      "phone": "+41 44 555 0100",
+      "location": "Zürich, Switzerland",
+      "website": "https://example.com",
+      "linkedin": "https://linkedin.com/in/jose-garcia",
+      "github": "https://github.com/jose-garcia",
+      "customLinks": [
+        {
+          "id": "link-1",
+          "label": "Google Scholar",
+          "url": "https://scholar.google.com"
+        }
+      ]
+    },
+    "summary": {
+      "text": "Systems engineer focused on distributed backends, developer tooling, and reliable document pipelines — 100% dedicated to maintainable architecture."
+    },
+    "education": [
+      {
+        "id": "edu-1",
+        "institution": "ETH Zürich",
+        "degree": "M.Sc.",
+        "fieldOfStudy": "Computer Science",
+        "location": "Zürich, Switzerland",
+        "startDate": "2018-09",
+        "endDate": "2020-07",
+        "current": false,
+        "gpa": "5.6/6.0",
+        "highlights": [
+          "Thesis on deterministic layout engines & typesetting security"
+        ]
+      }
+    ],
+    "workExperience": [
+      {
+        "id": "work-1",
+        "company": "Alpine Systems AG",
+        "position": "Staff Software Engineer",
+        "location": "Zürich, Switzerland",
+        "startDate": "2021-01",
+        "endDate": "",
+        "current": true,
+        "summary": "Architected high-throughput Python & PostgreSQL platform services.",
+        "highlights": [
+          "Reduced p99 PDF generation latency from 4.8s to 1.2s using content-hash caching.",
+          "Led migration of 12 microservices to strict TypeScript & OpenAPI contracts."
+        ]
+      }
+    ],
+    "internships": [
+      {
+        "id": "intern-1",
+        "company": "Helvetia Labs",
+        "role": "Software Engineering Intern",
+        "location": "Basel, Switzerland",
+        "startDate": "2019-06",
+        "endDate": "2019-09",
+        "current": false,
+        "summary": "Built automated regression checks for REST APIs.",
+        "highlights": [
+          "Cut CI runtime by 30% via parallel test sharding."
+        ]
+      }
+    ],
+    "projects": [
+      {
+        "id": "proj-1",
+        "name": "DocForge",
+        "role": "Creator & Maintainer",
+        "url": "https://example.com/docforge",
+        "repositoryUrl": "https://github.com/jose-garcia/docforge",
+        "startDate": "2023-02",
+        "endDate": "2024-06",
+        "technologies": ["Python", "FastAPI", "React", "PostgreSQL"],
+        "description": "Open-source structured document validation CLI.",
+        "highlights": [
+          "Supports JSON Schema Draft 2020-12 parity verification across languages."
+        ]
+      }
+    ],
+    "skills": [
+      {
+        "id": "skill-1",
+        "category": "Languages",
+        "items": ["Python", "TypeScript", "SQL", "Go"]
+      },
+      {
+        "id": "skill-2",
+        "category": "Infrastructure",
+        "items": ["Docker", "PostgreSQL", "Redis", "Linux"]
+      }
+    ],
+    "certifications": [
+      {
+        "id": "cert-1",
+        "name": "AWS Solutions Architect — Associate",
+        "issuer": "Amazon Web Services",
+        "issueDate": "2022-05",
+        "expirationDate": "2025-05",
+        "credentialId": "AWS-SAA-12345",
+        "url": "https://example.com/cert"
+      }
+    ],
+    "achievements": [
+      {
+        "id": "ach-1",
+        "title": "Engineering Excellence Award",
+        "issuer": "Alpine Systems AG",
+        "date": "2023-12",
+        "description": "Recognized for zero-downtime database migration leadership."
+      }
+    ],
+    "publications": [
+      {
+        "id": "pub-1",
+        "title": "Safe Typesetting Pipelines for Structured Career Documents",
+        "publisher": "Journal of Software Engineering",
+        "releaseDate": "2024-03",
+        "url": "https://example.com/paper",
+        "authors": ["José García", "A. Müller"],
+        "summary": "Analyzes sandboxed TeX compilation strategies for web applications."
+      }
+    ],
+    "languages": [
+      {
+        "id": "lang-1",
+        "language": "English",
+        "proficiency": "Fluent"
+      },
+      {
+        "id": "lang-2",
+        "language": "Spanish",
+        "proficiency": "Native"
+      }
+    ],
+    "customSections": [
+      {
+        "id": "custom-1",
+        "title": "Volunteering",
+        "items": [
+          {
+            "id": "custom-item-1",
+            "title": "Mentor",
+            "subtitle": "Code for Zürich",
+            "dateRange": "2022 — Present",
+            "location": "Zürich",
+            "url": "https://example.com/volunteer",
+            "description": "Mentored early-career engineers on backend architecture.",
+            "highlights": ["Conducted 25+ portfolio and code reviews."]
+          }
+        ]
+      }
+    ]
+  },
+  "design": {
+    "templateId": "technical",
+    "pageSize": "Letter",
+    "fontFamily": "ibm-plex-sans",
+    "fontSizePt": 9.5,
+    "headingScale": 1.25,
+    "lineSpacing": 1.15,
+    "sectionSpacingPt": 10,
+    "marginsMm": {
+      "top": 12,
+      "right": 14,
+      "bottom": 12,
+      "left": 14
+    },
+    "accentColor": "#0F766E",
+    "sectionOrder": [
+      "summary",
+      "workExperience",
+      "projects",
+      "skills",
+      "education",
+      "internships",
+      "certifications",
+      "achievements",
+      "publications",
+      "languages",
+      "customSections"
+    ],
+    "hiddenSections": ["internships"]
+  }
+}

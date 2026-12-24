@@ -1,0 +1,59 @@
+{
+  "schemaVersion": "1.0.0",
+  "content": {
+    "personalInfo": {
+      "fullName": "",
+      "headline": "",
+      "email": "",
+      "phone": "",
+      "location": "",
+      "website": "",
+      "linkedin": "",
+      "github": "",
+      "customLinks": []
+    },
+    "summary": {
+      "text": ""
+    },
+    "education": [],
+    "workExperience": [],
+    "internships": [],
+    "projects": [],
+    "skills": [],
+    "certifications": [],
+    "achievements": [],
+    "publications": [],
+    "languages": [],
+    "customSections": []
+  },
+  "design": {
+    "templateId": "classic",
+    "pageSize": "A4",
+    "fontFamily": "inter",
+    "fontSizePt": 10,
+    "headingScale": 1.2,
+    "lineSpacing": 1.15,
+    "sectionSpacingPt": 12,
+    "marginsMm": {
+      "top": 15,
+      "right": 15,
+      "bottom": 15,
+      "left": 15
+    },
+    "accentColor": "#1E3A8A",
+    "sectionOrder": [
+      "summary",
+      "education",
+      "workExperience",
+      "internships",
+      "projects",
+      "skills",
+      "certifications",
+      "achievements",
+      "publications",
+      "languages",
+      "customSections"
+    ],
+    "hiddenSections": []
+  }
+}

@@ -1,0 +1,79 @@
+import logging
+import time
+import uuid
+from collections.abc import AsyncGenerator, Awaitable, Callable
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request, Response
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.api.routes.health import router as health_router
+from app.core.config import get_settings
+from app.core.exceptions import register_exception_handlers
+from app.core.logging import configure_logging, request_id_ctx
+from app.db.session import dispose_engine
+
+logger = logging.getLogger("resutex.access")
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
+    settings = get_settings()
+    configure_logging(settings.log_level)
+    logging.getLogger(__name__).info(
+        "Starting %s v%s (%s)", settings.app_name, settings.app_version, settings.app_env
+    )
+    yield
+    await dispose_engine()
+    logging.getLogger(__name__).info("Shutdown complete.")
+
+
+def create_app() -> FastAPI:
+    """Application factory creating the configured FastAPI instance."""
+    settings = get_settings()
+
+    application = FastAPI(
+        title=settings.app_name,
+        version=settings.app_version,
+        debug=settings.debug,
+        lifespan=lifespan,
+    )
+
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    @application.middleware("http")
+    async def request_context_middleware(
+        request: Request,
+        call_next: Callable[[Request], Awaitable[Response]],
+    ) -> Response:
+        req_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
+        token = request_id_ctx.set(req_id)
+        start = time.perf_counter()
+        try:
+            response = await call_next(request)
+            elapsed_ms = round((time.perf_counter() - start) * 1000, 2)
+            response.headers["X-Request-ID"] = req_id
+            logger.info(
+                "%s %s -> %s (%sms)",
+                request.method,
+                request.url.path,
+                response.status_code,
+                elapsed_ms,
+            )
+            return response
+        finally:
+            request_id_ctx.reset(token)
+
+    register_exception_handlers(application, debug=settings.debug)
+    application.include_router(health_router, prefix="/api")
+
+    return application
+
+
+app = create_app()

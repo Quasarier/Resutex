@@ -1,0 +1,53 @@
+# Environment files (never commit secrets)
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Node / Frontend
+node_modules/
+frontend/dist/
+frontend/coverage/
+npm-debug.log*
+*.tsbuildinfo
+
+# Python / Backend / Rendering
+.venv/
+backend/.venv/
+rendering/.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+dist/
+build/
+
+# LaTeX intermediates & local generated artifacts
+*.aux
+*.log
+*.out
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.toc
+*.xdv
+rendering/output/
+
+# Storage / temp
+storage/
+tmp/
+*.tmp
+
+# OS / Editors
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json

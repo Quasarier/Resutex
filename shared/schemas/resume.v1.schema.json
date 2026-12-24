@@ -1,0 +1,358 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://resutex.dev/schemas/resume.v1.schema.json",
+  "title": "Resutex Canonical Resume Document v1",
+  "description": "Versioned, template-independent canonical resume schema separating content from visual design.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "content", "design"],
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0.0",
+      "description": "Semantic schema version identifier."
+    },
+    "content": {
+      "$ref": "#/$defs/ResumeContent"
+    },
+    "design": {
+      "$ref": "#/$defs/ResumeDesign"
+    }
+  },
+  "$defs": {
+    "CustomLink": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "label": { "type": "string", "default": "" },
+        "url": { "type": "string", "default": "" }
+      }
+    },
+    "PersonalInfo": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fullName": { "type": "string", "default": "" },
+        "headline": { "type": "string", "default": "" },
+        "email": { "type": "string", "default": "" },
+        "phone": { "type": "string", "default": "" },
+        "location": { "type": "string", "default": "" },
+        "website": { "type": "string", "default": "" },
+        "linkedin": { "type": "string", "default": "" },
+        "github": { "type": "string", "default": "" },
+        "customLinks": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/CustomLink" },
+          "default": []
+        }
+      }
+    },
+    "SummarySection": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "text": { "type": "string", "default": "" }
+      }
+    },
+    "EducationEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "institution": { "type": "string", "default": "" },
+        "degree": { "type": "string", "default": "" },
+        "fieldOfStudy": { "type": "string", "default": "" },
+        "location": { "type": "string", "default": "" },
+        "startDate": { "type": "string", "default": "" },
+        "endDate": { "type": "string", "default": "" },
+        "current": { "type": "boolean", "default": false },
+        "gpa": { "type": "string", "default": "" },
+        "highlights": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": []
+        }
+      }
+    },
+    "WorkExperienceEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "company": { "type": "string", "default": "" },
+        "position": { "type": "string", "default": "" },
+        "location": { "type": "string", "default": "" },
+        "startDate": { "type": "string", "default": "" },
+        "endDate": { "type": "string", "default": "" },
+        "current": { "type": "boolean", "default": false },
+        "summary": { "type": "string", "default": "" },
+        "highlights": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": []
+        }
+      }
+    },
+    "InternshipEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "company": { "type": "string", "default": "" },
+        "role": { "type": "string", "default": "" },
+        "location": { "type": "string", "default": "" },
+        "startDate": { "type": "string", "default": "" },
+        "endDate": { "type": "string", "default": "" },
+        "current": { "type": "boolean", "default": false },
+        "summary": { "type": "string", "default": "" },
+        "highlights": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": []
+        }
+      }
+    },
+    "ProjectEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "default": "" },
+        "role": { "type": "string", "default": "" },
+        "url": { "type": "string", "default": "" },
+        "repositoryUrl": { "type": "string", "default": "" },
+        "startDate": { "type": "string", "default": "" },
+        "endDate": { "type": "string", "default": "" },
+        "technologies": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": []
+        },
+        "description": { "type": "string", "default": "" },
+        "highlights": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": []
+        }
+      }
+    },
+    "SkillGroup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "category": { "type": "string", "default": "" },
+        "items": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": []
+        }
+      }
+    },
+    "CertificationEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "default": "" },
+        "issuer": { "type": "string", "default": "" },
+        "issueDate": { "type": "string", "default": "" },
+        "expirationDate": { "type": "string", "default": "" },
+        "credentialId": { "type": "string", "default": "" },
+        "url": { "type": "string", "default": "" }
+      }
+    },
+    "AchievementEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "title": { "type": "string", "default": "" },
+        "issuer": { "type": "string", "default": "" },
+        "date": { "type": "string", "default": "" },
+        "description": { "type": "string", "default": "" }
+      }
+    },
+    "PublicationEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "title": { "type": "string", "default": "" },
+        "publisher": { "type": "string", "default": "" },
+        "releaseDate": { "type": "string", "default": "" },
+        "url": { "type": "string", "default": "" },
+        "authors": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": []
+        },
+        "summary": { "type": "string", "default": "" }
+      }
+    },
+    "LanguageEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "language": { "type": "string", "default": "" },
+        "proficiency": { "type": "string", "default": "" }
+      }
+    },
+    "CustomSectionItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "title": { "type": "string", "default": "" },
+        "subtitle": { "type": "string", "default": "" },
+        "dateRange": { "type": "string", "default": "" },
+        "location": { "type": "string", "default": "" },
+        "url": { "type": "string", "default": "" },
+        "description": { "type": "string", "default": "" },
+        "highlights": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": []
+        }
+      }
+    },
+    "CustomSection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "title": { "type": "string", "default": "" },
+        "items": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/CustomSectionItem" },
+          "default": []
+        }
+      }
+    },
+    "ResumeContent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["personalInfo", "summary"],
+      "properties": {
+        "personalInfo": { "$ref": "#/$defs/PersonalInfo" },
+        "summary": { "$ref": "#/$defs/SummarySection" },
+        "education": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/EducationEntry" },
+          "default": []
+        },
+        "workExperience": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/WorkExperienceEntry" },
+          "default": []
+        },
+        "internships": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/InternshipEntry" },
+          "default": []
+        },
+        "projects": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ProjectEntry" },
+          "default": []
+        },
+        "skills": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/SkillGroup" },
+          "default": []
+        },
+        "certifications": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/CertificationEntry" },
+          "default": []
+        },
+        "achievements": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/AchievementEntry" },
+          "default": []
+        },
+        "publications": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/PublicationEntry" },
+          "default": []
+        },
+        "languages": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/LanguageEntry" },
+          "default": []
+        },
+        "customSections": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/CustomSection" },
+          "default": []
+        }
+      }
+    },
+    "MarginsMm": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["top", "right", "bottom", "left"],
+      "properties": {
+        "top": { "type": "number", "minimum": 10, "maximum": 25, "default": 15 },
+        "right": { "type": "number", "minimum": 10, "maximum": 25, "default": 15 },
+        "bottom": { "type": "number", "minimum": 10, "maximum": 25, "default": 15 },
+        "left": { "type": "number", "minimum": 10, "maximum": 25, "default": 15 }
+      }
+    },
+    "ResumeDesign": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["templateId", "pageSize", "fontFamily", "fontSizePt", "headingScale", "lineSpacing", "sectionSpacingPt", "marginsMm", "accentColor"],
+      "properties": {
+        "templateId": { "type": "string", "minLength": 1, "default": "classic" },
+        "pageSize": { "type": "string", "enum": ["A4", "Letter"], "default": "A4" },
+        "fontFamily": { "type": "string", "minLength": 1, "default": "inter" },
+        "fontSizePt": { "type": "number", "minimum": 8.5, "maximum": 12, "default": 10 },
+        "headingScale": { "type": "number", "minimum": 1.0, "maximum": 1.6, "default": 1.2 },
+        "lineSpacing": { "type": "number", "minimum": 1.0, "maximum": 1.6, "default": 1.15 },
+        "sectionSpacingPt": { "type": "number", "minimum": 6, "maximum": 24, "default": 12 },
+        "marginsMm": { "$ref": "#/$defs/MarginsMm" },
+        "accentColor": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "default": "#1E3A8A"
+        },
+        "sectionOrder": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": [
+            "summary",
+            "education",
+            "workExperience",
+            "internships",
+            "projects",
+            "skills",
+            "certifications",
+            "achievements",
+            "publications",
+            "languages",
+            "customSections"
+          ]
+        },
+        "hiddenSections": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": []
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,574 @@
+# Resutex — Master Implementation Roadmap
+
+**Document Type:** Authoritative Implementation Progress Tracker  
+**Project:** Resutex — Full-Stack Resume Builder with LaTeX PDF Generation  
+**Current Status:** Phase 1 Completed — Ready for Phase 2  
+**Target Timeline:** 6–8 weeks (subject to scope confirmation; see §5)  
+**Source of Truth:**
+- Requirements: [MASTER_AI_AGENT_PROMPTS.md](./MASTER_AI_AGENT_PROMPTS.md)
+- System Design: [ARCHITECTURE.md](./ARCHITECTURE.md)
+- Engineering Rules: [AGENTS.md](./AGENTS.md)
+
+---
+
+## 1. Governance & Progress Rules
+
+1. **Sequential Execution:** Phases execute sequentially (Phase 1 → Phase 10). Later phases must not start prematurely except for minimal shared interfaces required by the current phase.
+2. **Evidence-Based Status:** A phase may be marked `Completed` **only** when:
+   - All required functionality is genuinely implemented (no fake buttons, mock responses, or placeholder statistics).
+   - Components are integrated end-to-end.
+   - All required type checks, linters, builds, migrations, and automated tests have been **actually executed and passed**.
+   - Relevant documentation is updated.
+   - All phase acceptance criteria are satisfied.
+   - A structured **Phase Completion Report** (Part 6 of `MASTER_AI_AGENT_PROMPTS.md`) is recorded in §6 below.
+3. **Allowed Status Values:** `Not Started` · `In Progress` · `Blocked` · `In Review` · `Completed`
+4. **Master Prompt Integrity:** `MASTER_AI_AGENT_PROMPTS.md` is read-only and must never be removed or rewritten.
+
+---
+
+## 2. Master Progress Summary
+
+| Phase | Name | Status | Depends On | Primary Deliverables | Exit Gate |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **1** | Foundation and Architecture | `Completed` | Approved decisions | Monorepo, Vite/React shell, FastAPI, Postgres/Alembic, Shared Resume Schema v1, Docker Compose | Stack boots, `/api/health` OK, migrations run, FE↔BE wired |
+| **2** | Authentication and User Dashboard | `Not Started` | Phase 1 | Argon2id auth, rotating sessions, DB models (`users`, `resumes`, `resume_versions`), CRUD API, Dashboard UI | Ownership-enforced CRUD & auth verified on real DB |
+| **3** | Structured Resume Editor | `Not Started` | Phase 2 | Split-screen editor, 12 structured sections, `dnd-kit` reorder, RHF+Zod, autosave + OCC, basic version history/list/restore | Zero data loss, autosave recovery & version restore work |
+| **4** | Template and Design System | `Not Started` | Phase 3 | Template registry, 6 distinct templates, design-token customization, Template Gallery, metadata API | All 6 templates switch cleanly without losing content |
+| **5** | LaTeX Document Rendering Engine | `Not Started` | Phase 1, Phase 4 | Isolated `rendering/` engine, XeLaTeX (offline TeX Live) + Tectonic eval, 6 `.tex` templates, escaper, PDF validator | All 6 compile safely with Unicode, escaping & sandbox limits |
+| **6** | Live Preview and Export System | `Not Started` | Phase 3, Phase 4, Phase 5 | Dual preview (React draft + PDF.js authoritative), async render API + Redis/ARQ + cache, PDF/JSON export & import | Instant draft + accurate async PDF preview & downloads |
+| **7** | ATS Analysis and Resume Validation | `Not Started` | Phase 5, Phase 6 | PDF text/layout extraction, structural/formatting checks, deterministic JD keyword overlap, Analysis Dashboard | Accurate read-only findings; no guaranteed score claims |
+| **8** | AI Resume Assistant | `Not Started` | Phase 3, Phase 7 | Provider-agnostic LLM proxy, writing/JD assistant, diff accept/reject/edit UI, anti-hallucination guardrails | User-controlled edits, keys private, graceful degradation |
+| **9** | Testing, Security and Optimization | `Not Started` | Phases 1–8 | Vitest/RTL, Pytest, Playwright E2E, PDF regression corpus, security audit, performance tuning | All critical suites pass, no critical vulnerabilities |
+| **10** | Deployment and Production Release | `Not Started` | Phase 9 | Prod configs (Vercel/Render/PG/Redis/Worker/S3), backups, monitoring, synthetic demo mode, full docs | Public prod deploy passes live E2E & health checks |
+
+---
+
+## 3. Phase Dependency Graph
+
+```mermaid
+flowchart TD
+    P1["Phase 1: Foundation and Architecture"] --> P2["Phase 2: Authentication and Dashboard"]
+    P2 --> P3["Phase 3: Structured Resume Editor"]
+    P3 --> P4["Phase 4: Template and Design System"]
+    P4 --> P5["Phase 5: LaTeX Rendering Engine"]
+    P4 --> P6["Phase 6: Live Preview and Export"]
+    P5 --> P6
+    P5 --> P7["Phase 7: ATS Analysis Engine"]
+    P6 --> P7
+    P3 --> P8["Phase 8: AI Resume Assistant"]
+    P7 --> P8
+    P8 --> P9["Phase 9: Testing, Security and Optimization"]
+    P9 --> P10["Phase 10: Deployment and Production Release"]
+
+    S1["Shared Resume Schema v1 (P1)"] -.-> P3
+    S1 -.-> P4
+    S1 -.-> P5
+    S1 -.-> P7
+    S1 -.-> P8
+    T1["Template Registry & Design Tokens (P4)"] -.-> P5
+    T1 -.-> P6
+```
+
+**Verified Host Environment Baseline (Phase 1 Start):**
+- Installed: `node` v24.19.0, `npm` 11.17.0, `python` 3.12.10, `uv` 0.12.5, `docker` 29.10.1, `Docker Compose` v5.8.1, `git`
+- Local Windows service `postgresql-x64-17` occupies port `5432`; existing Docker containers on this host (`eventpulse-postgres-1`, `eventpulse-redis-1`) occupy `5433` and `6379`. Default Docker Compose Postgres host port is mapped to `5434:5432` (and Phase 6 should default Redis host port to `6380:6379`).
+- Not installed natively on Windows host: `pnpm`, `xelatex`, `pdflatex`, `tectonic`, `psql`
+- **Implication:** Use `npm` + `uv` (no `pnpm`); run PostgreSQL, Redis, and Linux-based TeX Live compilation inside Docker containers.
+
+---
+
+## 4. Detailed Phase Breakdown
+
+---
+
+### PHASE 1 — Project Foundation and Architecture
+
+**Status:** `Completed`  
+**Objective:** Establish a clean, scalable monorepo with a working React/TypeScript frontend, FastAPI backend, PostgreSQL database + migrations, versioned shared JSON resume schema, and Docker Compose environment.  
+**Prerequisites:** Approved (see `ARCHITECTURE.md` §13).
+
+#### Tasks
+- [x] **1.1 Repository Setup**
+  - Create monorepo directories: `frontend/`, `backend/`, `rendering/`, `shared/`, `infrastructure/`, `docs/`.
+  - Configure root `.gitignore` (Node, Python, Docker, TeX intermediates, `.env*`, generated PDFs, IDE files), `.dockerignore`, and `.env.example`.
+  - Confirm `AGENTS.md` and `MASTER_AI_AGENT_PROMPTS.md` remain intact and unmodified.
+- [x] **1.2 Frontend Foundation (`frontend/`)**
+  - Initialize React + TypeScript (strict mode) with Vite using `npm`.
+  - Configure Tailwind CSS and `shadcn/ui`.
+  - Install and wire core libraries: React Router, Zustand, TanStack Query, React Hook Form, Zod.
+  - Configure ESLint, Prettier/formatting, and Vitest baseline config.
+  - Build initial application shell with a real API connectivity indicator calling `GET /api/health`.
+- [x] **1.3 Backend Foundation (`backend/`)**
+  - Initialize Python 3.12 FastAPI project managed with `uv` (`pyproject.toml` + `uv.lock`).
+  - Implement app entry point, `pydantic-settings` environment configuration, CORS policy, structured JSON logging, and global exception handlers.
+  - Implement `GET /api/health` (and DB readiness probe).
+  - Configure Ruff (lint/format), Mypy (strict typing), and Pytest baseline.
+- [x] **1.4 Database Foundation**
+  - Configure PostgreSQL service and async SQLAlchemy 2.0 (`asyncpg`) engine/session factory.
+  - Configure Alembic for async migrations with initial baseline revision.
+- [x] **1.5 Shared Resume Schema (`shared/`)**
+  - Author canonical JSON Schema Draft 2020-12: `shared/schemas/resume.v1.schema.json` (`schemaVersion: "1.0.0"`).
+  - Cover all required sections with optional fields and multi-entry arrays: personal information, professional summary, education, work experience, internships, projects, skills, certifications, achievements, publications, languages, custom sections.
+  - Separate `content` from `design` configuration contract.
+  - Add valid & invalid fixture JSON payloads in `shared/fixtures/`.
+  - Add Zod (frontend) and Pydantic v2 (backend) models validated against the shared fixtures.
+- [x] **1.6 Docker Environment (`infrastructure/`)**
+  - Create Dockerfiles for `frontend` (dev) and `backend` (dev).
+  - Create `docker-compose.yml` for independently manageable `frontend`, `backend`, and `postgres` services with health checks and named volumes.
+- [x] **1.7 Initial Documentation**
+  - Create concise `README.md` skeleton covering local setup and verify `ARCHITECTURE.md` / `MASTER_ROADMAP.md` reflect actual Phase 1 structure.
+
+#### Deliverables
+- Working Vite + React dev server, FastAPI server, PostgreSQL instance, initial Alembic migration, `shared/schemas/resume.v1.schema.json` + parity fixtures, Docker Compose config, baseline `README.md`.
+
+#### Acceptance Criteria
+- [x] Frontend starts cleanly and communicates with backend `/api/health`.
+- [x] Backend starts cleanly and `/api/health` returns healthy status including DB check.
+- [x] PostgreSQL connection works; Alembic `upgrade head` and `downgrade base` execute cleanly.
+- [x] Shared JSON fixtures pass both Zod and Pydantic validation.
+- [x] Frontend `tsc -b --noEmit`, `eslint`, and `npm run build` pass.
+- [x] Backend `ruff`, `mypy`, and `pytest` pass.
+- [x] No secrets or `.env` files are tracked in Git.
+
+#### Guardrail
+Do **not** begin authentication, dashboard UI, or resume editing forms in Phase 1.
+
+---
+
+### PHASE 2 — Authentication and User Dashboard
+
+**Status:** `Not Started`  
+**Objective:** Implement secure user authentication, ownership-enforced resume persistence, and the main SaaS application workspace.  
+**Prerequisites:** Phase 1 `Completed`.
+
+#### Tasks
+- [ ] **2.1 Database Models & Migrations**
+  - Implement SQLAlchemy models and Alembic migrations for: `users`, `refresh_tokens`, `password_reset_tokens`, `resumes`, `resume_versions`.
+  - Use UUID primary keys, `JSONB` columns for `content` and `design`, `revision` integer for optimistic concurrency, strict foreign keys, cascade rules, and query indexes (`user_id`, `updated_at`, `email`).
+- [ ] **2.2 Authentication Backend**
+  - Implement Argon2id password hashing.
+  - Implement register, login, token refresh (rotating opaque token stored SHA-256 hashed in DB with reuse detection), logout (revocation), and `GET /api/auth/me`.
+  - Auth abstractions must support HttpOnly cookies, refresh rotation, and CSRF protection compatible with **both** Vercel same-origin `/api/*` rewrite proxy and custom shared-domain deployment (final domain decision deferred to Phase 10).
+  - Implement password reset foundation (token generation, hashed persistence, expiration, validation endpoint; email transport interface pluggable).
+  - Add FastAPI auth dependency and rate-limiting hook on auth endpoints.
+- [ ] **2.3 Resume Management API**
+  - Implement ownership-enforced CRUD endpoints: create, list (paginated/sorted), retrieve, rename/update metadata, duplicate, delete.
+  - Enforce `WHERE id = :resume_id AND user_id = :current_user_id` in the service/repository layer.
+- [ ] **2.4 Frontend Auth & Routing**
+  - Build login, registration, and password-reset request pages with RHF + Zod validation and clear error states.
+  - Implement auth session store/bootstrap, protected route guards, and automatic token refresh handling.
+- [ ] **2.5 User Dashboard UI**
+  - Build commercial-grade SaaS layout with navigation sidebar, account settings view, welcome header, real-API overview metrics (count, last updated), Create Resume action, recent resumes list/grid with status and actions (open, rename, duplicate, delete with confirmation).
+  - Include polished loading, empty, and error states.
+  - **No fake data:** Production dashboard displays strictly real backend data.
+
+#### Acceptance Criteria
+- [ ] Registration, login, refresh, logout, and protected routes work end-to-end.
+- [ ] Resume CRUD (create, rename, duplicate, delete, get, list) persists in PostgreSQL.
+- [ ] Cross-user access attempts (IDOR) are rejected with `403`/`404`.
+- [ ] All dashboard metrics and lists come from live backend APIs.
+- [ ] Auth and ownership integration tests pass against a real PostgreSQL test DB.
+
+---
+
+### PHASE 3 — Structured Resume Editor
+
+**Status:** `Not Started`  
+**Objective:** Build the intuitive, split-screen structured resume editor with drag-and-drop ordering, validation, reliable autosave, and version snapshots.  
+**Prerequisites:** Phase 2 `Completed`.
+
+#### Tasks
+- [ ] **3.1 Split-Screen Editor Shell**
+  - Left pane: section navigation sidebar, completion/visibility toggles, structured forms, entry controls.
+  - Right pane: initial HTML draft preview pane with basic preview controls (PDF preview arrives in Phase 6).
+  - Responsive behavior for narrower viewports (tab/toggle between Edit and Preview).
+- [ ] **3.2 Structured Forms for All 12 Resume Sections**
+  - Personal information, professional summary, education, work experience, internships, projects, technical skills, certifications, achievements, publications, languages, and custom sections.
+- [ ] **3.3 Dynamic Entry & Section Management**
+  - Add, edit, duplicate, delete, and reorder entries using `dnd-kit`.
+  - Reorder sections, hide optional sections, and restore hidden sections without deleting their underlying data.
+- [ ] **3.4 Validation Layer**
+  - Wire React Hook Form + Zod aligned strictly with `shared/schemas/resume.v1.schema.json`.
+  - Validate required fields and formats (email, URL, dates) while permitting incomplete optional drafts without blocking autosave/progress.
+- [ ] **3.5 Reliable Autosave & Concurrency Protection**
+  - Debounced save pipeline with visible state indicator (`Saved`, `Saving…`, `Unsaved changes`, `Error — Retry`, `Conflict`).
+  - Automatic bounded retry with exponential backoff on transient failures.
+  - Optimistic concurrency control using `revision` (`expected_revision` → HTTP `409 Conflict` handling to prevent stale tab overwrites).
+  - Server-side Pydantic validation on every save.
+- [ ] **3.6 Basic Resume Version History, Listing & Restore**
+  - Save resume snapshots to `resume_versions` (manual snapshot action + milestone snapshots) with version number, label, and timestamp.
+  - Implement version history list UI and **one-click restore** (creating a safety snapshot of current state or incrementing `revision` before restoring).
+  - Advanced side-by-side version comparison/diff is deferred post-MVP.
+
+#### Acceptance Criteria
+- [ ] Every resume section supports editing and multiple entries.
+- [ ] Entry and section reordering, hiding, and restoring work reliably.
+- [ ] Page refresh preserves all saved data; switching resumes cleanly resets form/preview state without cross-bleeding.
+- [ ] Autosave errors and `409` conflicts surface visibly and support recovery.
+- [ ] Basic version history listing and restore work without losing current edits.
+- [ ] Frontend and backend validation tests pass.
+- [ ] No AI features introduced in this phase.
+
+---
+
+### PHASE 4 — Template and Design System
+
+**Status:** `Not Started`  
+**Objective:** Build a data-driven, content-independent template architecture with six visually distinct professional resume designs and persistent customization controls.  
+**Prerequisites:** Phase 3 `Completed`.
+
+#### Tasks
+- [ ] **4.1 Shared Template Registry (`shared/templates/registry.json`)**
+  - Define schema for template metadata: `id`, `name`, `description`, `category`, `previewImage`, `supportedPageSizes`, `defaultDesign`, and constrained `customizationBounds` (min/max margins, font sizes, spacing).
+  - Expose metadata via `GET /api/templates` endpoint.
+- [ ] **4.2 Six Distinct Initial Templates (HTML/React Design Layer)**
+  - Implement genuinely different visual architectures (typography hierarchy, column/grid layout, header style, dividers, density — **not** color swaps):
+    1. `classic` — Traditional serif/clean horizontal rules, single-column executive/corporate.
+    2. `academic` — CV-oriented structure prioritizing education, publications, research, and dates.
+    3. `modern` — Contemporary asymmetric/accented header with crisp sans-serif hierarchy.
+    4. `minimal` — High-whitespace typographic layout with restrained ornamentation.
+    5. `technical` — Compact engineering-focused grid highlighting skills, stack, projects, and links.
+    6. `compact` — High-density single-page layout for experienced candidates.
+- [ ] **4.3 Curated Font & Design Token System**
+  - Select open-source fonts (with WOFF2 for browser and matching OTF/TTF planned for Phase 5 TeX Live container) so draft preview closely tracks print PDF metrics.
+  - Implement customization controls persisted in `resumes.design`: font family, base font size, heading scale, page margins, section spacing, line spacing, accent color, page size (`A4` / `Letter`), section visibility, and section order.
+- [ ] **4.4 Template Gallery UI**
+  - Build browsable gallery with thumbnails, descriptions, category filtering, active selection state, and live switching/preview.
+- [ ] **4.5 Strict Content/Design Separation**
+  - Verify switching between all 6 templates preserves 100% of `resumes.content`.
+
+#### Acceptance Criteria
+- [ ] Six distinct templates are registered and served via backend metadata API.
+- [ ] Switching templates never drops or mutates resume content.
+- [ ] All design customization settings persist across reloads.
+- [ ] Template registry constraints reject out-of-bounds values server-side.
+- [ ] No PDF compilation invoked in this phase.
+
+---
+
+### PHASE 5 — LaTeX Document Rendering Engine
+
+**Status:** `Not Started`  
+**Objective:** Build the independent, isolated, security-hardened LaTeX rendering engine converting canonical JSON + template + design config into validated PDFs.  
+**Prerequisites:** Phase 1 and Phase 4 `Completed`.
+
+#### Tasks
+- [ ] **5.1 Independent Rendering Package (`rendering/`)**
+  - Decouple modules with zero FastAPI/React imports:
+    - `registry` (reads `shared/templates/registry.json`)
+    - `normalizer` (date formatting, empty-section pruning, deterministic ordering)
+    - `escaper` (strict LaTeX special char escaping, Unicode sanitization, URL scheme allowlist)
+    - `generator` (Jinja2 with TeX-safe delimiters generating `.tex` source)
+    - `compilers` (`CompilerBackend` interface: XeLaTeX primary; Tectonic evaluated as optional adapter)
+    - `validator` (PDF integrity, page count, text extraction, required fields, font embedding)
+    - `diagnostics` (structured, sanitized error codes & user-friendly messages)
+- [ ] **5.2 Offline TeX Live Container & Font Bundle (`infrastructure/rendering/`)**
+  - Build reproducible Linux Docker image with slim TeX Live + XeLaTeX + exact curated OTF/TTF fonts matching Phase 4.
+  - Configure restricted `texmf.cnf` (`shell_escape = f`, `openin_any = p`, `openout_any = r`).
+  - Document Tectonic evaluation findings (offline bundle size, font behavior, speed vs XeLaTeX) in `docs/RENDERING_ENGINE.md`.
+- [ ] **5.3 Six LaTeX Templates**
+  - Implement matching `.tex.j2` templates + shared TeX macro/preamble utilities for `classic`, `academic`, `modern`, `minimal`, `technical`, and `compact`.
+- [ ] **5.4 Defense-in-Depth Sandbox & Security**
+  - Never accept raw user LaTeX.
+  - Invoke compiler with `-no-shell-escape -interaction=nonstopmode -halt-on-error`.
+  - Run as non-root user in isolated ephemeral tmpdir cleaned in `finally`.
+  - Enforce CPU limit, wall-clock timeout (e.g., 20s), memory limit, max output PDF size, and empty/minimal subprocess env (no DB/API credentials).
+  - Verify zero runtime network access in compilation container/step.
+- [ ] **5.5 PDF Validation & Diagnostics**
+  - Validate using approved permissive stack (`pypdf` for PDF operations, `pdfplumber` for text/layout extraction, `pypdfium2` where additional inspection/rendering is required; no `PyMuPDF` by default; verify licenses): valid PDF header/parse, page count > 0, non-empty readable text extraction, presence of key fields (name/email), character integrity, font embedding check.
+  - Sanitize compiler logs so filesystem paths and server internals never leak to clients.
+- [ ] **5.6 Standalone CLI & Test Harness**
+  - Provide CLI entry point to render fixture JSONs directly for rapid local debugging and CI regression runs.
+
+#### Acceptance Criteria
+- [ ] All 6 LaTeX templates compile cleanly to valid, visually distinct PDFs.
+- [ ] Unicode (diacritics, symbols, non-Latin scripts covered by font bundle) renders cleanly.
+- [ ] Adversarial TeX injection payloads (`\input`, `\write18`, `\href{javascript:...}`, `%`, `_`, `$`, `&`, `#`, `{`, `}`, `\`, `~`, `^`) are safely escaped and neutralized.
+- [ ] Missing optional fields, very long entries, and multi-page resumes render cleanly.
+- [ ] Extracted PDF text is readable and accurate.
+- [ ] Timeouts and failures return sanitized structured diagnostics without hanging or leaking internals.
+- [ ] Rendering runs isolated outside the FastAPI process.
+
+---
+
+### PHASE 6 — Live Preview and Export System
+
+**Status:** `Not Started`  
+**Objective:** Integrate the isolated LaTeX rendering engine into the editor with dual-layer preview, async job processing, caching, and JSON/PDF import/export.  
+**Prerequisites:** Phase 3, Phase 4, and Phase 5 `Completed`.
+
+#### Tasks
+- [ ] **6.1 Async Rendering Infrastructure**
+  - Add Redis + ARQ worker container orchestrating `rendering/` package jobs (separate from FastAPI).
+  - Add `render_jobs` table & Alembic migration (`id`, `user_id`, `resume_id`, `resume_version_id`, `input_hash`, `status`, `storage_key`, `page_count`, `error_code`, `error_message`, `diagnostics`, `created_at`, `completed_at`).
+  - Add storage abstraction (`LocalFileStorage` in dev, `S3Storage` interface ready for prod).
+- [ ] **6.2 Rendering API**
+  - `POST /api/render` — enqueue render (or return cached completed job matching SHA-256 `input_hash` of canonical `content + design + template_version + compiler_version`).
+  - `GET /api/render/{job_id}` — ownership-checked job status & sanitized diagnostics.
+  - `GET /api/render/{job_id}/download` — ownership-checked PDF streaming/download with safe `Content-Disposition`.
+  - Add per-user concurrency/rate limits to prevent render queue flooding.
+- [ ] **6.3 Dual-Layer Preview Integration**
+  - Layer 1 — **Draft Preview (Instant):** React template approximation updating immediately as the user types (zero compiler calls per keystroke).
+  - Layer 2 — **Print PDF (Authoritative):** PDF.js viewer rendering the compiled LaTeX PDF with exact pagination (lazy-loaded bundle + properly configured Vite PDF.js worker).
+  - Clear UI distinction indicating draft vs authoritative PDF state and stale-PDF badge when edits occur after last render.
+- [ ] **6.4 Preview Controls**
+  - Zoom in, zoom out, fit page/width, page navigation (prev/next + page indicator), full-screen preview modal, manual Refresh PDF trigger, and live compilation status indicator.
+- [ ] **6.5 Export & Import System**
+  - PDF download linked to rendered job & resume version metadata.
+  - JSON export with schema version, export timestamp, and metadata.
+  - JSON import with strict size limit, schema validation (`v1`), preview/confirmation summary, and safe import creating a new resume (or confirmed overwrite).
+- [ ] **6.6 Performance & Failure Recovery**
+  - Client-side debouncing, job polling/cancellation, stale request guarding, and actionable UI messages for compilation failures, network errors, and interrupted downloads.
+
+#### Acceptance Criteria
+- [ ] Typing immediately updates the Draft Preview without invoking LaTeX.
+- [ ] Triggering PDF preview runs asynchronously, caches identical inputs, and renders cleanly via PDF.js.
+- [ ] All 6 templates render end-to-end through the editor.
+- [ ] PDF download and JSON export/import round-trip preserve 100% of resume content.
+- [ ] Rendering failures display sanitized diagnostics and allow retry without losing edits.
+
+---
+
+### PHASE 7 — ATS Analysis and Resume Validation
+
+**Status:** `Not Started`  
+**Objective:** Build an honest, read-only ATS-oriented validation engine analyzing actual compiled PDFs and comparing content against optional job descriptions.  
+**Prerequisites:** Phase 5 and Phase 6 `Completed`.
+
+#### Tasks
+- [ ] **7.1 PDF Text & Layout Extraction Service**
+  - Extract raw text, character streams, and positioned text blocks (reading order, coordinates, page numbers) from compiled PDFs using `pdfplumber` / `pypdf` (plus `pypdfium2` if needed).
+- [ ] **7.2 Structural & Formatting Checks**
+  - Contact field detection (name, email, phone, URLs).
+  - Core section detection (education, experience/internships, projects, skills) and standard heading checks.
+  - Date format consistency verification across entries.
+  - Formatting risk detection: multi-column reading-order anomalies, missing/garbled text, empty sections, excessive decorative glyphs, unexpected page breaks, extraction failures.
+- [ ] **7.3 Deterministic Job-Description Keyword Analysis**
+  - Normalize, tokenize, and extract key technical/domain terms and phrases from pasted JD text.
+  - Compare against resume text and structured JSON to surface: present keywords, missing relevant keywords, skill overlap, and potential content gaps.
+  - Explicitly frame missing keywords as *reviewable gaps*, never proof that the user lacks the qualification.
+- [ ] **7.4 Analysis API & Persistence**
+  - `POST /api/resumes/{id}/analyze` (accepting optional JD text; validates ownership; runs against latest compiled PDF or triggers validation render).
+  - Persist analysis report metadata cleanly if desired for history without mutating `resumes.content`.
+- [ ] **7.5 Analysis Dashboard UI**
+  - Categorized findings list with severity (`critical`, `warning`, `info`), plain-language explanation, suggested correction, and click-to-jump link to the relevant editor section.
+  - Explicitly avoid misleading "98% ATS pass guarantee" scores.
+
+#### Acceptance Criteria
+- [ ] Extraction operates on real compiled PDFs from all 6 templates.
+- [ ] Missing contact info, empty sections, inconsistent dates, and reading-order issues are accurately flagged.
+- [ ] JD comparison reports present vs missing keywords accurately.
+- [ ] Findings are understandable and link to corresponding resume sections.
+- [ ] Running analysis never modifies resume data automatically.
+
+---
+
+### PHASE 8 — AI Resume Assistant
+
+**Status:** `Not Started`  
+**Objective:** Add a provider-independent, user-controlled, hallucination-resistant AI writing and job-matching assistant operating on structured resume data.  
+**Prerequisites:** Phase 3 and Phase 7 `Completed`.
+
+#### Tasks
+- [ ] **8.1 Provider-Independent LLM Service**
+  - Implement OpenAI-compatible HTTP adapter (`AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL`, timeouts, retry policy) strictly server-side.
+  - Never expose provider credentials to the frontend bundle or API responses.
+  - Graceful degraded mode when unconfigured or unavailable (editor remains 100% functional).
+- [ ] **8.2 Writing Assistant Endpoints**
+  - Structured field improvements: professional summary, work/internship bullets, project descriptions, grammar/clarity, action verb recommendations, conciseness.
+  - Return structured JSON payloads (original text, proposed text, rationale, optional clarifying questions for missing metrics/facts).
+- [ ] **8.3 Job Description Matching Assistant**
+  - Compare pasted JD with structured resume JSON.
+  - Output skill overlap, relevant experience alignment, missing keywords, prioritized tailoring suggestions, and requirements **not evidenced** in the resume.
+- [ ] **8.4 Anti-Hallucination Guardrails**
+  - Strict system prompts forbidding fabrication of employers, titles, dates, degrees, certifications, skills, or metrics.
+  - When quantified impact is absent, prompt the user with a clarifying question/placeholder request instead of inventing numbers.
+  - Add automated prompt-injection and hallucination regression tests.
+- [ ] **8.5 Controlled Editing UI**
+  - Display suggestions in a dedicated side panel/drawer with inline diff view (original vs proposed).
+  - Per-suggestion controls: **Accept**, **Edit & Accept**, **Reject**. Zero silent auto-application.
+- [ ] **8.6 Usage Management & Privacy**
+  - Add `ai_usage_logs` table (user_id, endpoint, model, token counts, latency, status — **no raw resume content or PII logged**).
+  - Per-user rate limiting and configurable usage quotas.
+
+#### Acceptance Criteria
+- [ ] Writing suggestions and JD matching operate on structured resume fields.
+- [ ] Users explicitly review, edit, accept, or reject every change.
+- [ ] Tests confirm prompts/UI do not fabricate unsupported claims or metrics.
+- [ ] API keys remain strictly server-side.
+- [ ] Disabling or breaking the LLM provider does not disrupt editing, preview, or export.
+
+---
+
+### PHASE 9 — Testing, Security and Performance Optimization
+
+**Status:** `Not Started`  
+**Objective:** Harden, verify, and optimize the entire integrated platform to production readiness with documented test evidence.  
+**Prerequisites:** Phases 1–8 `Completed`.
+
+#### Tasks
+- [ ] **9.1 Comprehensive Frontend Testing (Vitest + RTL)**
+  - Cover auth flows, route guards, dashboard CRUD, editor forms/validation, autosave retry & conflict handling, template switching, preview controls, export/import, ATS & AI suggestion diff UI.
+- [ ] **9.2 Comprehensive Backend Testing (Pytest)**
+  - Cover auth/refresh rotation/reuse detection, authorization/IDOR matrix, CRUD, optimistic concurrency, version snapshots, rendering API & caching, ATS analyzer, AI service mocking/failure modes, error handlers.
+- [ ] **9.3 End-to-End Testing (Playwright)**
+  - Full workflow: Register → Login → Create Resume → Edit Sections → Reorder → Switch Template → Generate LaTeX PDF → Preview in PDF.js → Download PDF → Reload & Verify Persistence.
+- [ ] **9.4 PDF Regression Corpus**
+  - Automated matrix across all 6 templates covering: long descriptions, Unicode/diacritics, TeX special characters & injection payloads, missing optional fields, many education/project/experience entries, multi-page overflow.
+  - Verify valid PDF output, expected extracted text, page counts, and visual snapshot baselines (or rendered image inspection).
+- [ ] **9.5 Security Audit & Hardening**
+  - Audit auth/session cookies, CSRF protection, IDOR authorization, input validation, JSON upload bounds, SQL injection parameterization, XSS sanitization, CORS allowlist, security headers, rate limiting, LaTeX sandbox escape tests, dependency CVEs (`npm audit`, `pip-audit`), secret/log scrubbing.
+  - Update `docs/SECURITY.md` with findings and resolutions.
+- [ ] **9.6 Performance Optimization**
+  - Frontend: bundle analysis, route-level & PDF.js code splitting, memoization of draft preview renders.
+  - Backend/DB: query profiling, index verification (`EXPLAIN ANALYZE`), connection pool sizing.
+  - Rendering: template asset caching, input-hash dedup verification, worker concurrency tuning.
+- [ ] **9.7 Final Integration Sweep**
+  - Fix all cross-service defects discovered during full-stack testing and publish actual test execution report.
+
+#### Acceptance Criteria
+- [ ] All critical automated frontend, backend, PDF regression, and Playwright E2E tests pass.
+- [ ] No known critical or high-severity security vulnerabilities remain.
+- [ ] Production frontend build and Docker images build cleanly.
+- [ ] Actual test report with commands and results is recorded in §6.
+
+---
+
+### PHASE 10 — Deployment and Production Release
+
+**Status:** `Not Started`  
+**Objective:** Deploy Resutex to production infrastructure with verified security, persistence, monitoring, backups, and complete documentation.  
+**Prerequisites:** Phase 9 `Completed`.
+
+#### Tasks
+- [ ] **10.1 Infrastructure & Provider Verification**
+  - Verify current provider limits/pricing before provisioning (specifically confirming persistent background worker support — **do not** assume free tiers keep workers alive).
+  - Target initial topology:
+    - Frontend: Vercel (finalize same-origin `/api/*` rewrite proxy vs custom shared-domain cookie topology here)
+    - Backend API: Render (Docker/Python)
+    - PostgreSQL: Managed PostgreSQL (TLS enforced)
+    - Redis: Managed Redis (TLS enforced)
+    - Rendering Worker: Persistent Docker container (isolated TeX Live image)
+    - File Storage: S3-compatible bucket (e.g., Cloudflare R2 / AWS S3) with private ACL & lifecycle cleanup
+- [ ] **10.2 Environment Separation & Secrets**
+  - Distinct configs for `development`, `testing`, and `production`.
+  - All secrets injected via platform secret stores; zero secrets in repo.
+- [ ] **10.3 Production Database Operations**
+  - Run Alembic migrations safely as a release step.
+  - Document and test automated backup schedule and restore procedure.
+- [ ] **10.4 Observability & Health Checks**
+  - Configure structured production logging, error tracking (e.g., Sentry or equivalent), rendering job latency/failure metrics, queue depth alerts, and `/health` + `/ready` probes.
+- [ ] **10.5 Isolated Synthetic Demo Workspace (Optional)**
+  - Seed synthetic sample resume data in a strictly sandboxed demo mode preventing public visitors from accessing or mutating private user data.
+- [ ] **10.6 Final Documentation Suite**
+  - Complete and verify: `README.md`, `ARCHITECTURE.md`, `docs/API.md`, `docs/DATABASE.md`, `docs/RENDERING_ENGINE.md`, `docs/SECURITY.md`, installation/env/deployment/user guides.
+- [ ] **10.7 Post-Deployment Verification**
+  - Execute smoke/E2E verification against live production URL: register, login, edit, template switch, PDF render, PDF download, reload persistence, health endpoints.
+
+#### Acceptance Criteria
+- [ ] Production app is publicly accessible over HTTPS.
+- [ ] Auth, editing, async PDF rendering, downloads, and DB persistence all pass live verification.
+- [ ] Backup/restore runbook is documented and verified.
+- [ ] Monitoring and health checks report healthy state.
+- [ ] Complete documentation suite is accurate and current.
+
+---
+
+## 5. Scope Alignment & Approved Feature Decisions
+
+The following capabilities appear in **Part 1.2 (Product Objectives)** or **Part 8 (Final Product Definition)** of `MASTER_AI_AGENT_PROMPTS.md` but are outside the core Part 4 phase specifications. Approved dispositions:
+
+| Feature | Mentioned In | Approved Disposition | Notes |
+| :--- | :--- | :--- | :--- |
+| **Cover Letter Generation** | Part 1.2 | `Deferred Post-MVP` | Shares LLM abstraction, JD context, and PDF rendering pipeline; separate document model. |
+| **Job Application Tracking** | Part 1.2, Part 8 #15 | `Deferred Post-MVP` | Independent CRUD domain (`job_applications` table + Kanban/table UI). |
+| **Public Resume Sharing** | Part 1.2, Part 8 #9 | `Deferred Post-MVP` | Requires public slug/token, privacy controls, revocation, unauthenticated read endpoint & audit. |
+| **Profile Photo / Image Uploads** | Implied by P9 "File uploads" | `Deferred Post-MVP` | ATS best practice discourages photos; image embedding into XeLaTeX adds parsing attack surface. |
+| **Basic Resume Version History, Listing & Restore** | Implied in P2/P3/P6, Part 8 #14 | **`Approved — Phase 3`** | Uses `resume_versions` table from Phase 2; supports snapshot creation, listing, and restore. |
+| **Advanced Version Comparison / Diff** | Part 8 #14 (extended) | `Deferred Post-MVP` | Out of MVP scope; Phase 3 covers basic history, listing, and restore only. |
+
+---
+
+## 6. Phase Handoff Log
+
+*(To be appended after each completed phase following Part 6 of `MASTER_AI_AGENT_PROMPTS.md`.)*
+
+```markdown
+## PHASE COMPLETION REPORT
+- **Phase Number:**
+- **Phase Name:**
+- **Implementation Status:**
+1. Completed Work
+2. Files Created
+3. Files Modified
+4. Database Changes
+5. API Changes
+6. Frontend Changes
+7. Testing (exact commands + actual results)
+8. Build Verification
+9. Known Issues
+10. Architecture Changes
+11. Roadmap Update
+12. Next Phase Readiness
+```
+
+### PHASE COMPLETION REPORT — PHASE 1
+
+- **Phase Number:** 1
+- **Phase Name:** Project Foundation and Architecture
+- **Implementation Status:** Completed
+
+**1. Completed Work**
+- Established monorepo layout (`frontend/`, `backend/`, `rendering/`, `shared/`, `infrastructure/`, `docs/`), `.gitignore`, `.dockerignore`, `.env.example`, and baseline `README.md`.
+- Authored canonical Draft 2020-12 JSON Resume Schema (`shared/schemas/resume.v1.schema.json`, `schemaVersion: "1.0.0"`, 12 sections, strict `content`/`design` separation) and 5 parity test fixtures (`2` valid, `3` invalid).
+- Built FastAPI backend with `uv`, `pydantic-settings`, CORS, structured JSON logging, request-ID middleware, consistent error handlers, async SQLAlchemy 2.0 (`asyncpg`), Alembic async setup with reversible baseline migration (`0001_initial_foundation`), strict Pydantic v2 models, `GET /api/health` (live DB probe returning `200`/`503`), and `GET /api/schema/v1`.
+- Built strict TypeScript React 19 + Vite 6 + Tailwind CSS + `shadcn/ui` frontend shell using `npm`, React Router, Zustand, TanStack Query, React Hook Form/Zod schema parity (`resumeDocumentV1Schema`), and live Foundation Status view communicating with `/api/health` and `/api/schema/v1`.
+- Created Dockerfiles (`infrastructure/docker/backend.Dockerfile`, `infrastructure/docker/frontend.Dockerfile`) and root `docker-compose.yml` (`postgres`, `backend`, `frontend`).
+- Verified full Compose stack, Alembic `upgrade head` → `downgrade base` → `upgrade head`, live PostgreSQL Pytest suite, and HTTP probes through the Vite proxy (`:5173/api/health` → FastAPI `:8000` → PostgreSQL).
+
+**2. Files Created**
+- Root: `.gitignore`, `.dockerignore`, `.env.example`, `README.md`, `docker-compose.yml`
+- Shared: `shared/schemas/resume.v1.schema.json`, `shared/fixtures/{valid_minimal,valid_complete,invalid_schema_version,invalid_design_bounds,invalid_missing_entry_id}.json`
+- Backend: `backend/pyproject.toml`, `backend/uv.lock`, `backend/alembic.ini`, `backend/alembic/{env.py,script.py.mako,versions/0001_initial_foundation.py}`, `backend/app/main.py`, `backend/app/core/{config,logging,exceptions}.py`, `backend/app/db/{base,session}.py`, `backend/app/schemas/{health,resume}.py`, `backend/app/api/routes/health.py`, `backend/tests/{conftest,test_config,test_health,test_resume_schema}.py`
+- Frontend: `frontend/{package.json,package-lock.json,tsconfig.json,tsconfig.app.json,tsconfig.node.json,vite.config.ts,vitest.config.ts,eslint.config.js,tailwind.config.ts,postcss.config.js,components.json,index.html}`, `frontend/src/{main.tsx,App.tsx,index.css,vite-env.d.ts}`, `frontend/src/app/{providers,AppShell,router}.tsx`, `frontend/src/components/ui/{button,badge,card}.tsx`, `frontend/src/lib/{utils,api}.ts`, `frontend/src/schemas/resume.ts`, `frontend/src/stores/uiStore.ts`, `frontend/src/pages/{FoundationPage,NotFoundPage}.tsx`, `frontend/src/test/setup.ts`, `frontend/src/__tests__/{resumeSchema,App}.test.tsx`
+- Infrastructure & Docs: `infrastructure/docker/{backend,frontend}.Dockerfile`, `rendering/README.md`, `docs/README.md`
+
+**3. Files Modified**
+- `ARCHITECTURE.md` (incorporated approved pre-Phase 1 decisions and port `5434`/`6380` host baseline)
+- `MASTER_ROADMAP.md` (incorporated approved decisions, Phase 1 completion check-off, and this report)
+
+**4. Database Changes**
+- Alembic baseline revision `0001_initial_foundation`: `CREATE EXTENSION IF NOT EXISTS pgcrypto;` (upgrade) / `DROP EXTENSION IF EXISTS pgcrypto;` (downgrade). No Phase 2 tables created yet.
+
+**5. API Changes**
+- `GET /api/health` — Live PostgreSQL `SELECT 1` probe returning `200` (`ok`/`connected`) or `503` (`degraded`/`disconnected`).
+- `GET /api/schema/v1` — Serves `shared/schemas/resume.v1.schema.json`.
+
+**6. Frontend Changes**
+- Foundation Application Shell (`AppShell`, `FoundationPage`, `NotFoundPage`) with live TanStack Query status cards, refresh control, loading skeletons, error alerts, and 404 route.
+
+**7. Testing**
+- Backend static checks (`backend/`): `uv run ruff check .` (0 errors), `uv run ruff format --check .` (clean), `uv run mypy app` (`Success: no issues found in 15 source files`).
+- Backend tests with live PostgreSQL (`RUN_DB_TESTS=1`): `uv run pytest -v` → `12 passed in 0.71s`.
+- Alembic migrations (live Postgres 17 container on port `5434`): `upgrade head` → `current` (`0001_initial_foundation (head)`) → `downgrade base` → `upgrade head` (all succeeded).
+- Frontend checks (`frontend/`): `npm run typecheck` (`tsc -b --noEmit`, exit 0), `npm run lint` (`eslint .`, exit 0), `npm run test:run` (`2 passed files, 10 passed tests`), `npm run build` (`vite build`, exit 0).
+- Live Docker Compose probes: `GET :8000/api/health` (`200`, `database: "connected"`), `GET :8000/api/schema/v1` (`200`, version `1.0.0`), `GET :5173/` (`200`), `GET :5173/api/health` (Vite proxy → FastAPI → PostgreSQL, `200`, `database: "connected"`). Cleanly torn down via `docker compose down`.
+
+**8. Build Verification**
+- Frontend production bundle: `dist/assets/index-BJXyaDMt.js` (`341.86 kB`, gzip `107.36 kB`), `dist/assets/index-0ejeZ48Q.css` (`13.35 kB`, gzip `3.51 kB`).
+- Docker images `resutex-backend` and `resutex-frontend` built cleanly.
+
+**9. Known Issues**
+- Host port `5432` (Windows Postgres 17), `5433` (`eventpulse-postgres-1`), and `6379` (`eventpulse-redis-1`) are occupied on this machine; default Docker Compose Postgres host port is set to `5434`. Phase 6 should default Redis host port to `6380`.
+- `npm install` reported 9 audit advisories (3 moderate, 3 high, 3 critical) in transitive dev/toolchain packages and ESLint 9 deprecation notice; track dependency audit remediation in Phase 9 (and review before public release).
+
+**10. Architecture Changes**
+- Default Docker Compose Postgres host port adjusted from `5433` to `5434` due to an existing `eventpulse-postgres-1` container bound to `5433`.
+- Added root `.dockerignore` to exclude `node_modules` and `.venv` from Docker build contexts.
+- `vitest.config.ts` uses `esbuild.jsx: 'automatic'` to avoid nested Vite 5/6 plugin type conflicts under `tsc -b`.
+
+**11. Roadmap Update**
+- Phase 1 marked `Completed`; all Phase 1 tasks and acceptance criteria checked off.
+
+**12. Next Phase Readiness**
+- Ready to begin **Phase 2 — Authentication and User Dashboard** upon user authorization. No Phase 2 code has been written yet.

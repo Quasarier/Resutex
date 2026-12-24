@@ -1,0 +1,18 @@
+{
+  "schemaVersion": "1.0.0",
+  "content": {
+    "personalInfo": { "fullName": "Bad Design" },
+    "summary": { "text": "" }
+  },
+  "design": {
+    "templateId": "classic",
+    "pageSize": "Tabloid",
+    "fontFamily": "inter",
+    "fontSizePt": 22,
+    "headingScale": 1.2,
+    "lineSpacing": 1.15,
+    "sectionSpacingPt": 12,
+    "marginsMm": { "top": 15, "right": 15, "bottom": 15, "left": 15 },
+    "accentColor": "blue"
+  }
+}
