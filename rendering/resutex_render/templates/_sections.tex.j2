@@ -1,0 +1,214 @@
+\BLOCK{macro render_bullets(items, variant)}
+\BLOCK{if items}
+\BLOCK{if variant == "technical" or variant == "compact"}
+\begin{rtDashBullets}
+\BLOCK{for item in items}
+  \item \VAR{item}
+\BLOCK{endfor}
+\end{rtDashBullets}
+\BLOCK{else}
+\begin{rtBullets}
+\BLOCK{for item in items}
+  \item \VAR{item}
+\BLOCK{endfor}
+\end{rtBullets}
+\BLOCK{endif}
+\BLOCK{endif}
+\BLOCK{endmacro}
+
+\BLOCK{macro render_section(key, variant)}
+\BLOCK{if key == "summary" and summary_text}
+\rtSectionHeading{\VAR{section_titles.summary}}
+{\small \VAR{summary_text}}\par
+\vspace{\rtSectionGap}
+
+\BLOCK{elif key == "education" and education}
+\rtSectionHeading{\VAR{section_titles.education}}
+\BLOCK{for edu in education}
+\BLOCK{if variant == "date_rail"}
+\rtDateRail{\VAR{edu.date_range}}{%
+  \rtEntryHeaderNoDate{\VAR{edu.institution}}{\VAR{edu.subtitle}}{\VAR{edu.location}}
+  \VAR{render_bullets(edu.highlights, variant)}
+}
+\BLOCK{else}
+\rtEntryHeader{\VAR{edu.institution}}{\VAR{edu.subtitle}}{\VAR{edu.date_range}}{\VAR{edu.location}}
+\VAR{render_bullets(edu.highlights, variant)}
+\BLOCK{endif}
+\BLOCK{if not loop.last}\vspace{\rtEntryGap}\BLOCK{endif}
+\BLOCK{endfor}
+\vspace{\rtSectionGap}
+
+\BLOCK{elif key == "workExperience" and work_experience}
+\rtSectionHeading{\VAR{section_titles.workExperience}}
+\BLOCK{for item in work_experience}
+\BLOCK{if variant == "date_rail"}
+\rtDateRail{\VAR{item.date_range}}{%
+  \rtEntryHeaderNoDate{\VAR{item.title}}{\VAR{item.company}}{\VAR{item.location}}
+  \BLOCK{if item.summary}{\small \VAR{item.summary}}\par\BLOCK{endif}
+  \VAR{render_bullets(item.highlights, variant)}
+}
+\BLOCK{else}
+\rtEntryHeader{\VAR{item.title}}{\VAR{item.company}}{\VAR{item.date_range}}{\VAR{item.location}}
+\BLOCK{if item.summary}{\small \VAR{item.summary}}\par\BLOCK{endif}
+\VAR{render_bullets(item.highlights, variant)}
+\BLOCK{endif}
+\BLOCK{if not loop.last}\vspace{\rtEntryGap}\BLOCK{endif}
+\BLOCK{endfor}
+\vspace{\rtSectionGap}
+
+\BLOCK{elif key == "internships" and internships}
+\rtSectionHeading{\VAR{section_titles.internships}}
+\BLOCK{for item in internships}
+\BLOCK{if variant == "date_rail"}
+\rtDateRail{\VAR{item.date_range}}{%
+  \rtEntryHeaderNoDate{\VAR{item.title}}{\VAR{item.company}}{\VAR{item.location}}
+  \BLOCK{if item.summary}{\small \VAR{item.summary}}\par\BLOCK{endif}
+  \VAR{render_bullets(item.highlights, variant)}
+}
+\BLOCK{else}
+\rtEntryHeader{\VAR{item.title}}{\VAR{item.company}}{\VAR{item.date_range}}{\VAR{item.location}}
+\BLOCK{if item.summary}{\small \VAR{item.summary}}\par\BLOCK{endif}
+\VAR{render_bullets(item.highlights, variant)}
+\BLOCK{endif}
+\BLOCK{if not loop.last}\vspace{\rtEntryGap}\BLOCK{endif}
+\BLOCK{endfor}
+\vspace{\rtSectionGap}
+
+\BLOCK{elif key == "projects" and projects}
+\rtSectionHeading{\VAR{section_titles.projects}}
+\BLOCK{for proj in projects}
+\BLOCK{if variant == "date_rail"}
+\rtDateRail{\VAR{proj.date_range}}{%
+  \rtEntryHeaderNoDate{\VAR{proj.name}}{\VAR{proj.role}}{\VAR{proj.link_display}}
+  \BLOCK{if proj.technologies}{\footnotesize\color{rtMuted}\VAR{proj.technologies | join(" · ")}}\par\BLOCK{endif}
+  \BLOCK{if proj.description}{\small \VAR{proj.description}}\par\BLOCK{endif}
+  \VAR{render_bullets(proj.highlights, variant)}
+}
+\BLOCK{else}
+\rtEntryHeader{\VAR{proj.name}}{\VAR{proj.role}}{\VAR{proj.date_range}}{\VAR{proj.link_display if variant == "technical" else ""}}
+\BLOCK{if proj.technologies}
+\BLOCK{if variant == "technical"}
+\vspace{1.5pt}\noindent\BLOCK{for tech in proj.technologies}\rtTechTag{\VAR{tech}}\BLOCK{endfor}\par\vspace{1.5pt}
+\BLOCK{else}
+{\footnotesize\color{rtMuted}\VAR{proj.technologies | join(" · ")}}\par
+\BLOCK{endif}
+\BLOCK{endif}
+\BLOCK{if proj.description}{\small \VAR{proj.description}}\par\BLOCK{endif}
+\VAR{render_bullets(proj.highlights, variant)}
+\BLOCK{endif}
+\BLOCK{if not loop.last}\vspace{\rtEntryGap}\BLOCK{endif}
+\BLOCK{endfor}
+\vspace{\rtSectionGap}
+
+\BLOCK{elif key == "skills" and skills}
+\rtSectionHeading{\VAR{section_titles.skills}}
+\BLOCK{if variant == "technical"}
+\begingroup\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.2}%
+\begin{tabularx}{\linewidth}{@{}X X@{}}
+\BLOCK{for group in skills}
+\fcolorbox{rtAccentMid}{white}{\parbox[t]{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}{%
+  {\scriptsize\bfseries\color{rtAccent}\MakeUppercase{\VAR{group.category}}}\par
+  {\footnotesize \VAR{group.entries | join(", ")}}%
+}}
+\BLOCK{if loop.index is odd and not loop.last} & \BLOCK{elif loop.index is even and not loop.last} \\[4pt] \BLOCK{elif loop.index is odd and loop.last} & \\ \BLOCK{endif}
+\BLOCK{endfor}
+\end{tabularx}%
+\endgroup\par
+\BLOCK{elif variant == "sidebar"}
+\BLOCK{for group in skills}
+{\small\bfseries\color{rtPrimary}\VAR{group.category}}\par
+{\footnotesize\color{rtText}\VAR{group.entries | join(" · ")}}\par
+\BLOCK{if not loop.last}\vspace{3.5pt}\BLOCK{endif}
+\BLOCK{endfor}
+\BLOCK{else}
+\BLOCK{for group in skills}
+{\small\textbf{\color{rtPrimary}\VAR{group.category}:} \VAR{group.entries | join(", ")}}\par
+\BLOCK{if not loop.last}\vspace{1.5pt}\BLOCK{endif}
+\BLOCK{endfor}
+\BLOCK{endif}
+\vspace{\rtSectionGap}
+
+\BLOCK{elif key == "certifications" and certifications}
+\rtSectionHeading{\VAR{section_titles.certifications}}
+\BLOCK{for cert in certifications}
+\BLOCK{if variant == "date_rail"}
+\rtDateRail{\VAR{cert.issue_date}}{%
+  {\small\textbf{\color{rtPrimary}\rtLink{\VAR{cert.href}}{\VAR{cert.name}}}\BLOCK{if cert.issuer} \textperiodcentered{} \VAR{cert.issuer}\BLOCK{endif}}\par
+}
+\BLOCK{elif variant == "sidebar"}
+{\small\textbf{\color{rtPrimary}\rtLink{\VAR{cert.href}}{\VAR{cert.name}}}}\par
+\BLOCK{if cert.issuer or cert.issue_date}{\footnotesize\color{rtMuted}\VAR{cert.issuer}\BLOCK{if cert.issuer and cert.issue_date} \textperiodcentered{} \BLOCK{endif}\VAR{cert.issue_date}}\par\BLOCK{endif}
+\BLOCK{else}
+{\small\textbf{\color{rtPrimary}\rtLink{\VAR{cert.href}}{\VAR{cert.name}}}\BLOCK{if cert.issuer} \textperiodcentered{} \VAR{cert.issuer}\BLOCK{endif}\hfill{\footnotesize\color{rtMuted}\VAR{cert.issue_date}}}\par
+\BLOCK{endif}
+\BLOCK{if not loop.last}\vspace{2.5pt}\BLOCK{endif}
+\BLOCK{endfor}
+\vspace{\rtSectionGap}
+
+\BLOCK{elif key == "achievements" and achievements}
+\rtSectionHeading{\VAR{section_titles.achievements}}
+\BLOCK{for ach in achievements}
+\BLOCK{if variant == "date_rail"}
+\rtDateRail{\VAR{ach.date}}{%
+  \rtEntryHeaderNoDate{\VAR{ach.title}}{\VAR{ach.issuer}}{}
+  \BLOCK{if ach.description}{\small \VAR{ach.description}}\par\BLOCK{endif}
+}
+\BLOCK{else}
+\rtEntryHeader{\VAR{ach.title}}{\VAR{ach.issuer}}{\VAR{ach.date}}{}
+\BLOCK{if ach.description}{\small \VAR{ach.description}}\par\BLOCK{endif}
+\BLOCK{endif}
+\BLOCK{if not loop.last}\vspace{\rtEntryGap}\BLOCK{endif}
+\BLOCK{endfor}
+\vspace{\rtSectionGap}
+
+\BLOCK{elif key == "publications" and publications}
+\rtSectionHeading{\VAR{section_titles.publications}}
+\BLOCK{for pub in publications}
+\BLOCK{if variant == "date_rail"}
+\rtDateRail{\VAR{pub.release_date}}{%
+  {\small\textbf{\color{rtPrimary}\rtLink{\VAR{pub.href}}{\VAR{pub.title}}}}\par
+  \BLOCK{if pub.authors or pub.publisher}{\footnotesize\color{rtMuted}\VAR{pub.authors | join(", ")}\BLOCK{if pub.authors and pub.publisher} \textemdash{} \BLOCK{endif}\textit{\VAR{pub.publisher}}}\par\BLOCK{endif}
+  \BLOCK{if pub.summary}{\small \VAR{pub.summary}}\par\BLOCK{endif}
+}
+\BLOCK{else}
+{\small\textbf{\color{rtPrimary}\rtLink{\VAR{pub.href}}{\VAR{pub.title}}}\hfill{\footnotesize\color{rtMuted}\VAR{pub.release_date}}}\par
+\BLOCK{if pub.authors or pub.publisher}{\footnotesize\color{rtMuted}\VAR{pub.authors | join(", ")}\BLOCK{if pub.authors and pub.publisher} \textemdash{} \BLOCK{endif}\textit{\VAR{pub.publisher}}}\par\BLOCK{endif}
+\BLOCK{if pub.summary}{\small \VAR{pub.summary}}\par\BLOCK{endif}
+\BLOCK{endif}
+\BLOCK{if not loop.last}\vspace{\rtEntryGap}\BLOCK{endif}
+\BLOCK{endfor}
+\vspace{\rtSectionGap}
+
+\BLOCK{elif key == "languages" and languages}
+\rtSectionHeading{\VAR{section_titles.languages}}
+\BLOCK{if variant == "sidebar"}
+\BLOCK{for lang in languages}
+{\small\textbf{\color{rtPrimary}\VAR{lang.language}}\hfill{\footnotesize\color{rtMuted}\VAR{lang.proficiency}}}\par
+\BLOCK{if not loop.last}\vspace{1.5pt}\BLOCK{endif}
+\BLOCK{endfor}
+\BLOCK{else}
+{\small\BLOCK{for lang in languages}\textbf{\color{rtPrimary}\VAR{lang.language}}\BLOCK{if lang.proficiency} (\VAR{lang.proficiency})\BLOCK{endif}\BLOCK{if not loop.last} \textperiodcentered{} \BLOCK{endif}\BLOCK{endfor}}\par
+\BLOCK{endif}
+\vspace{\rtSectionGap}
+
+\BLOCK{elif key == "customSections" and custom_sections}
+\BLOCK{for cs in custom_sections}
+\rtSectionHeading{\VAR{cs.title}}
+\BLOCK{for item in cs.entries}
+\BLOCK{if variant == "date_rail"}
+\rtDateRail{\VAR{item.date_range}}{%
+  \rtEntryHeaderNoDate{\VAR{item.title}}{\VAR{item.subtitle}}{\VAR{item.location}}
+  \BLOCK{if item.description}{\small \VAR{item.description}}\par\BLOCK{endif}
+  \VAR{render_bullets(item.highlights, variant)}
+}
+\BLOCK{else}
+\rtEntryHeader{\VAR{item.title}}{\VAR{item.subtitle}}{\VAR{item.date_range}}{\VAR{item.location}}
+\BLOCK{if item.description}{\small \VAR{item.description}}\par\BLOCK{endif}
+\VAR{render_bullets(item.highlights, variant)}
+\BLOCK{endif}
+\BLOCK{if not loop.last}\vspace{\rtEntryGap}\BLOCK{endif}
+\BLOCK{endfor}
+\vspace{\rtSectionGap}
+\BLOCK{endfor}
+\BLOCK{endif}
+\BLOCK{endmacro}

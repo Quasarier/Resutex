@@ -1,0 +1,53 @@
+\BLOCK{include "_preamble.tex.j2"}
+\BLOCK{include "_macros.tex.j2"}
+\BLOCK{import "_sections.tex.j2" as sec with context}
+
+\begin{document}
+\fontsize{\rtBaseSize}{\rtBaseSkip}\selectfont
+\color{rtText}
+
+\#{ Modern Template: Bold dark banner header + asymmetric 2-column tinted sidebar }
+\noindent\begingroup\setlength{\fboxsep}{0pt}%
+\textcolor{rtAccent}{\rule{4pt}{\dimexpr\rtNameSize+24pt\relax}}%
+\colorbox{rtPrimary}{\parbox[b][\dimexpr\rtNameSize+24pt\relax][c]{\dimexpr\linewidth-4pt\relax}{%
+  \hspace{12pt}%
+  \begin{minipage}{\dimexpr\linewidth-24pt\relax}
+    {\fontsize{\rtNameSize}{\rtNameSize}\selectfont\bfseries\color{white}\VAR{full_name}}\par
+    \BLOCK{if headline}
+    \vspace{2pt}
+    {\normalsize\color{white}\VAR{headline}}\par
+    \BLOCK{endif}
+  \end{minipage}%
+}}%
+\endgroup\par
+\vspace{\rtHeaderGap}
+
+\columnratio{0.31,0.69}
+\setlength{\columnsep}{14pt}
+\setlength{\columnseprule}{0pt}
+\backgroundcolor{c[0]}{rtAccentSoft}
+
+\begin{paracol}{2}
+\raggedright
+\BLOCK{if contacts}
+\rtSectionHeading{Contact}
+\BLOCK{for c in contacts}
+{\scriptsize\bfseries\color{rtMuted}\MakeUppercase{\VAR{c.label}}}\par
+{\footnotesize\color{rtText}\rtLink{\VAR{c.href}}{\VAR{c.display}}}\par
+\BLOCK{if not loop.last}\vspace{3pt}\BLOCK{endif}
+\BLOCK{endfor}
+\vspace{\rtSectionGap}
+\BLOCK{endif}
+
+\BLOCK{for section_key in sidebar_sections}
+\VAR{sec.render_section(section_key, "sidebar")}
+\BLOCK{endfor}
+
+\switchcolumn
+\RaggedRight
+\BLOCK{for section_key in main_sections}
+\VAR{sec.render_section(section_key, "standard")}
+\BLOCK{endfor}
+\end{paracol}
+
+\end{document}

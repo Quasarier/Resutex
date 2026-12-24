@@ -1,0 +1,30 @@
+\BLOCK{include "_preamble.tex.j2"}
+\BLOCK{include "_macros.tex.j2"}
+\BLOCK{import "_sections.tex.j2" as sec with context}
+
+\begin{document}
+\fontsize{\rtBaseSize}{\rtBaseSkip}\selectfont
+\color{rtText}
+
+\#{ Minimal Template: Swiss editorial left-aligned layout with generous whitespace }
+\raggedright
+{\fontsize{\rtNameSize}{\rtNameSize}\selectfont\color{rtPrimary}\VAR{full_name}}\par
+\BLOCK{if headline}
+\vspace{3pt}
+{\normalsize\color{rtMuted}\VAR{headline}}\par
+\BLOCK{endif}
+\BLOCK{if contacts}
+\vspace{6pt}
+{\footnotesize\color{rtMuted}%
+\BLOCK{for c in contacts}
+\rtLink{\VAR{c.href}}{\VAR{c.display}}\BLOCK{if not loop.last}\hspace{10pt}\BLOCK{endif}
+\BLOCK{endfor}
+}\par
+\BLOCK{endif}
+\vspace{\dimexpr\rtHeaderGap+8pt\relax}
+
+\BLOCK{for section_key in visible_sections}
+\VAR{sec.render_section(section_key, "standard")}
+\BLOCK{endfor}
+
+\end{document}

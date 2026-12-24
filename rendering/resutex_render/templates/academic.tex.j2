@@ -1,0 +1,35 @@
+\BLOCK{include "_preamble.tex.j2"}
+\BLOCK{include "_macros.tex.j2"}
+\BLOCK{import "_sections.tex.j2" as sec with context}
+
+\begin{document}
+\fontsize{\rtBaseSize}{\rtBaseSkip}\selectfont
+\color{rtText}
+
+\#{ Academic Template: Formal CV header with aligned left date-rail column }
+\noindent\begin{tabularx}{\linewidth}{@{}X r@{}}
+  {\fontsize{\rtNameSize}{\rtNameSize}\selectfont\bfseries\color{rtPrimary}\VAR{full_name}} &
+  {\footnotesize\bfseries\color{rtAccent}CURRICULUM VITAE} \\
+  \BLOCK{if headline}
+  {\normalsize\color{rtMuted}\VAR{headline}} & \\
+  \BLOCK{endif}
+\end{tabularx}\par
+
+\BLOCK{if contacts}
+\vspace{4pt}
+\noindent\begin{tabularx}{\linewidth}{@{}X X@{}}
+\BLOCK{for c in contacts}
+  {\footnotesize\textbf{\color{rtMuted}\VAR{c.label}:} \rtLink{\VAR{c.href}}{\VAR{c.display}}}%
+  \BLOCK{if loop.index is odd and not loop.last} & \BLOCK{elif loop.index is even and not loop.last} \\ \BLOCK{elif loop.index is odd and loop.last} & \\ \BLOCK{endif}
+\BLOCK{endfor}
+\end{tabularx}\par
+\BLOCK{endif}
+\vspace{4pt}
+{\color{rtPrimary}\hrule height 0.9pt}
+\vspace{\rtHeaderGap}
+
+\BLOCK{for section_key in visible_sections}
+\VAR{sec.render_section(section_key, "date_rail")}
+\BLOCK{endfor}
+
+\end{document}

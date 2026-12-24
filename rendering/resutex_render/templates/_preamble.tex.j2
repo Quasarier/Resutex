@@ -1,0 +1,74 @@
+\documentclass[10pt]{article}
+
+\usepackage[
+  \VAR{design.paper_option},
+  top=\VAR{design.margin_top_mm}mm,
+  right=\VAR{design.margin_right_mm}mm,
+  bottom=\VAR{design.margin_bottom_mm}mm,
+  left=\VAR{design.margin_left_mm}mm
+]{geometry}
+
+\usepackage{fontspec}
+\usepackage{microtype}
+\usepackage[HTML]{xcolor}
+\usepackage{enumitem}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{calc}
+\usepackage{ragged2e}
+\usepackage{needspace}
+\usepackage{paracol}
+\usepackage[hidelinks, unicode]{hyperref}
+
+\definecolor{rtPrimary}{HTML}{\VAR{design.primary_hex}}
+\definecolor{rtAccent}{HTML}{\VAR{design.accent_hex}}
+\definecolor{rtText}{HTML}{\VAR{design.text_hex}}
+\colorlet{rtAccentSoft}{rtAccent!8}
+\colorlet{rtAccentMid}{rtAccent!32}
+\colorlet{rtBorder}{rtPrimary!20}
+\colorlet{rtMuted}{rtText!72}
+
+\IfFontExistsTF{\VAR{design.font_tex_family}}{
+  \setmainfont{\VAR{design.font_tex_family}}[Ligatures=TeX\BLOCK{if design.font_tex_family in ("IBM Plex Sans", "Source Serif 4")},WordSpace=1.25\BLOCK{endif}]
+}{
+\BLOCK{if strict_fonts}
+  \GenericError{}{RESUTEX_STRICT_FONT_MISSING: \VAR{design.font_tex_family} is not installed}{}{}
+\BLOCK{else}
+  \typeout{RESUTEX_FONT_FALLBACK: \VAR{design.font_tex_family} -> \VAR{design.font_fallback_family}}
+  \IfFontExistsTF{\VAR{design.font_fallback_family}}{
+    \setmainfont{\VAR{design.font_fallback_family}}[Ligatures=TeX]
+  }{
+    \setmainfont{Latin Modern Roman}[Ligatures=TeX]
+  }
+\BLOCK{endif}
+}
+
+\IfFontExistsTF{JetBrains Mono}{
+  \setmonofont{JetBrains Mono}[Scale=0.84]
+}{
+  \setmonofont{Latin Modern Mono}[Scale=0.88]
+}
+
+\hypersetup{
+  pdftitle={\VAR{full_name} - Resume},
+  pdfauthor={\VAR{full_name}},
+  pdfcreator={Resutex},
+  pdfproducer={Resutex XeLaTeX},
+  colorlinks=false,
+  pdfborder={0 0 0}
+}
+
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\raggedbottom
+\sloppy
+
+\newcommand{\rtSectionGap}{\VAR{design.section_gap_pt}pt}
+\newcommand{\rtEntryGap}{\VAR{design.entry_gap_pt}pt}
+\newcommand{\rtBulletGap}{\VAR{design.bullet_gap_pt}pt}
+\newcommand{\rtHeaderGap}{\VAR{design.header_gap_pt}pt}
+\newcommand{\rtBaseSize}{\VAR{design.font_size_pt}pt}
+\newcommand{\rtBaseSkip}{\VAR{design.baseline_skip_pt}pt}
+\newcommand{\rtHeadingSize}{\VAR{design.heading_pt}pt}
+\newcommand{\rtNameSize}{\VAR{design.name_pt}pt}
