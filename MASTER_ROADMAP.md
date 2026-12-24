@@ -2,7 +2,7 @@
 
 **Document Type:** Authoritative Implementation Progress Tracker  
 **Project:** Resutex — Full-Stack Resume Builder with LaTeX PDF Generation  
-**Current Status:** Phase 3 Completed — Ready for Review & Phase 4
+**Current Status:** Phase 4 Completed — Ready for Review & Phase 5
 **Target Timeline:** 6–8 weeks (subject to scope confirmation; see §5)  
 **Source of Truth:**
 - Requirements: [MASTER_AI_AGENT_PROMPTS.md](./MASTER_AI_AGENT_PROMPTS.md)
@@ -33,7 +33,7 @@
 | **1** | Foundation and Architecture | `Completed` | Approved decisions | Monorepo, Vite/React shell, FastAPI, Postgres/Alembic, Shared Resume Schema v1, Docker Compose | Stack boots, `/api/health` OK, migrations run, FE↔BE wired |
 | **2** | Authentication and User Dashboard | `Completed` | Phase 1 | Argon2id auth, rotating sessions, DB models (`users`, `resumes`, `resume_versions`), CRUD API, Dashboard UI | Ownership-enforced CRUD & auth verified on real DB |
 | **3** | Structured Resume Editor | `Completed` | Phase 2 | Split-screen editor, 12 structured sections, `dnd-kit` reorder, RHF+Zod, autosave + OCC, basic version history/list/restore | Zero data loss, autosave recovery & version restore work |
-| **4** | Template and Design System | `Not Started` | Phase 3 | Template registry, 6 distinct templates, design-token customization, Template Gallery, metadata API | All 6 templates switch cleanly without losing content |
+| **4** | Template and Design System | `Completed` | Phase 3 | Template registry, 6 distinct templates, design-token customization, Template Gallery, metadata API | All 6 templates switch cleanly without losing content |
 | **5** | LaTeX Document Rendering Engine | `Not Started` | Phase 1, Phase 4 | Isolated `rendering/` engine, XeLaTeX (offline TeX Live) + Tectonic eval, 6 `.tex` templates, escaper, PDF validator | All 6 compile safely with Unicode, escaping & sandbox limits |
 | **6** | Live Preview and Export System | `Not Started` | Phase 3, Phase 4, Phase 5 | Dual preview (React draft + PDF.js authoritative), async render API + Redis/ARQ + cache, PDF/JSON export & import | Instant draft + accurate async PDF preview & downloads |
 | **7** | ATS Analysis and Resume Validation | `Not Started` | Phase 5, Phase 6 | PDF text/layout extraction, structural/formatting checks, deterministic JD keyword overlap, Analysis Dashboard | Accurate read-only findings; no guaranteed score claims |
@@ -213,15 +213,15 @@ Do **not** begin authentication, dashboard UI, or resume editing forms in Phase 
 
 ### PHASE 4 — Template and Design System
 
-**Status:** `Not Started`  
+**Status:** `Completed`
 **Objective:** Build a data-driven, content-independent template architecture with six visually distinct professional resume designs and persistent customization controls.  
 **Prerequisites:** Phase 3 `Completed`.
 
 #### Tasks
-- [ ] **4.1 Shared Template Registry (`shared/templates/registry.json`)**
+- [x] **4.1 Shared Template Registry (`shared/templates/registry.json`)**
   - Define schema for template metadata: `id`, `name`, `description`, `category`, `previewImage`, `supportedPageSizes`, `defaultDesign`, and constrained `customizationBounds` (min/max margins, font sizes, spacing).
   - Expose metadata via `GET /api/templates` endpoint.
-- [ ] **4.2 Six Distinct Initial Templates (HTML/React Design Layer)**
+- [x] **4.2 Six Distinct Initial Templates (HTML/React Design Layer)**
   - Implement genuinely different visual architectures (typography hierarchy, column/grid layout, header style, dividers, density — **not** color swaps):
     1. `classic` — Traditional serif/clean horizontal rules, single-column executive/corporate.
     2. `academic` — CV-oriented structure prioritizing education, publications, research, and dates.
@@ -229,20 +229,20 @@ Do **not** begin authentication, dashboard UI, or resume editing forms in Phase 
     4. `minimal` — High-whitespace typographic layout with restrained ornamentation.
     5. `technical` — Compact engineering-focused grid highlighting skills, stack, projects, and links.
     6. `compact` — High-density single-page layout for experienced candidates.
-- [ ] **4.3 Curated Font & Design Token System**
+- [x] **4.3 Curated Font & Design Token System**
   - Select open-source fonts (with WOFF2 for browser and matching OTF/TTF planned for Phase 5 TeX Live container) so draft preview closely tracks print PDF metrics.
   - Implement customization controls persisted in `resumes.design`: font family, base font size, heading scale, page margins, section spacing, line spacing, accent color, page size (`A4` / `Letter`), section visibility, and section order.
-- [ ] **4.4 Template Gallery UI**
+- [x] **4.4 Template Gallery UI**
   - Build browsable gallery with thumbnails, descriptions, category filtering, active selection state, and live switching/preview.
-- [ ] **4.5 Strict Content/Design Separation**
+- [x] **4.5 Strict Content/Design Separation**
   - Verify switching between all 6 templates preserves 100% of `resumes.content`.
 
 #### Acceptance Criteria
-- [ ] Six distinct templates are registered and served via backend metadata API.
-- [ ] Switching templates never drops or mutates resume content.
-- [ ] All design customization settings persist across reloads.
-- [ ] Template registry constraints reject out-of-bounds values server-side.
-- [ ] No PDF compilation invoked in this phase.
+- [x] Six distinct templates are registered and served via backend metadata API.
+- [x] Switching templates never drops or mutates resume content.
+- [x] All design customization settings persist across reloads.
+- [x] Template registry constraints reject out-of-bounds values server-side.
+- [x] No PDF compilation invoked in this phase.
 
 ---
 
@@ -641,3 +641,37 @@ The following capabilities appear in **Part 1.2 (Product Objectives)** or **Part
 
 **5. Next Phase Readiness**
 - **Ready for Phase 4 — Template and Design System** after user review and manual Git commit. No Phase 4 code has been started.
+
+---
+
+### PHASE COMPLETION REPORT — PHASE 4
+
+- **Phase Number:** 4
+- **Phase Name:** Template and Design System
+- **Implementation Status:** Completed
+
+**1. Completed Work**
+- Backward-compatibly extended `shared/schemas/resume.v1.schema.json`, Pydantic `ResumeDesign`, and Zod `resumeDesignSchema` with template/font enums and 6 optional design properties (`primaryColor`, `textColor`, `headingStyle`, `density`, `dateFormat`, `locationFormat`).
+- Created canonical `shared/templates/registry.json` with 6 curated cross-platform fonts, numeric bounds, and 6 genuinely distinct template definitions (`classic`, `academic`, `modern`, `minimal`, `technical`, `compact`).
+- Added parity fixtures `valid_customized_design.json` and `invalid_template_design.json`.
+- Built backend template registry service & routes (`GET /api/templates`, `GET /api/templates/{template_id}`), and updated `POST /api/resumes` to initialize each new resume with its chosen template's canonical defaults.
+- Built shared template rendering primitives (`primitives.tsx`) and 6 visually distinct templates (`ClassicTemplate` centered serif, `AcademicTemplate` left date-rail, `ModernTemplate` asymmetric 2-column sidebar, `MinimalTemplate` Swiss editorial, `TechnicalTemplate` 2-column skill matrix & monospace tags, `CompactTemplate` split 2-column header & dense rhythm).
+- Built `TemplateGalleryDialog` (live thumbnails, category filter, enlarged pre-select preview), `DesignCustomizationPanel` (typography, colors with swatches & hex validation, page size, density, heading style, spacing, margins, date/location formats, reset to defaults), integrated `Content | Design` tabs & `Templates` button into `ResumeEditorPage`, and added `/templates` workspace page.
+- Scoped `useTemplateRegistry` inside `TemplateGalleryDialog` to fetch only when opened (avoiding unnecessary calls on Content editor mount).
+
+**2. Database Changes**
+- No new migration required; existing `resumes.design` and `resume_versions.design` JSONB columns store all Phase 4 settings cleanly. Verified `alembic current` (`0002_auth_and_resumes (head)`) and `alembic check` (`No new upgrade operations detected.`).
+
+**3. Testing**
+- Backend static: `uv run ruff check .` (`All checks passed!`), `uv run ruff format --check .` (`44 files already formatted`), `uv run mypy app` (`Success: no issues found in 32 source files`).
+- Backend live PostgreSQL Pytest (`RUN_DB_TESTS=1`): `36 passed in 8.83s` (0 warnings).
+- Frontend checks: `npm run typecheck` (`tsc -b --noEmit`, exit 0), `npm run lint` (`0 errors, 8 warnings` — `react-refresh/only-export-components` in `primitives.tsx`), `npm run test:run` (`9 passed files, 39 passed tests`), `npm run build` (exit 0).
+- Live Docker Compose + Vite-proxy smoke probes: `GET /api/templates` (`count=6 fonts=6`), `POST` academic resume (`tpl=academic font=liberation-serif`), `PATCH` switch to `modern` with content preserved (`rev=2`), cleaned up and torn down via `docker compose down`.
+
+**4. Known Limitations**
+- Curated fonts use system fallback CSS stacks in browser draft preview until matching WOFF2 + OTF/TTF font files are bundled alongside the Phase 5 TeX Live container.
+- ESLint reports 8 benign `react-refresh/only-export-components` warnings in `frontend/src/features/templates/primitives.tsx` (splitting non-component helpers into a separate `.ts` module would silence them cleanly in Phase 9).
+- Vite main chunk >500 kB warning (`783.15 kB`, gzip `229.49 kB`), benign Vitest `act(...)` stderr warnings, and transitive `npm` audit advisories remain queued for Phase 9 optimization/hardening.
+
+**5. Next Phase Readiness**
+- **Ready for Phase 5 — LaTeX Document Rendering Engine** after user review and manual Git commit. No Phase 5 code has been started.

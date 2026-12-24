@@ -63,3 +63,19 @@ All endpoints require Bearer authentication and enforce ownership (`404` for mis
 | `POST` | `/api/resumes/{resume_id}/versions` | Creates a snapshot of the current resume `content` and `design` with optional `label` (`201`). |
 | `GET` | `/api/resumes/{resume_id}/versions/{version_id}` | Retrieves full snapshot content and design. |
 | `POST` | `/api/resumes/{resume_id}/versions/{version_id}/restore` | Checks optional `expected_revision` (`409` on conflict), creates an automatic safety backup snapshot of current state, restores target snapshot, and increments `revision`. |
+
+## Templates & Design Registry (Phase 4)
+
+Backed by the canonical shared registry (`shared/templates/registry.json`) and validated against `ResumeDesign` in `shared/schemas/resume.v1.schema.json`.
+
+| Method | Path | Auth | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/templates` | Public | Returns registry version, 6 curated fonts, design bounds/constraints, and 6 distinct templates (optional `?category=` filter). |
+| `GET` | `/api/templates/{template_id}` | Public | Returns metadata and `defaultDesign` for a single registered template (`404` if unknown). |
+
+Extended optional `ResumeDesign` properties (backward-compatible with Phase 1–3 records):
+- `primaryColor`, `accentColor`, `textColor` (`#RRGGBB`)
+- `headingStyle` (`underline` | `uppercase_rule` | `left_bar` | `clean` | `pill`)
+- `density` (`comfortable` | `balanced` | `compact`)
+- `dateFormat` (`month_year` | `iso` | `year_only`)
+- `locationFormat` (`inline` | `right_aligned` | `below`)
