@@ -13,16 +13,24 @@ from app.schemas.resume_api import (
     ResumeListResponse,
     ResumeSortOption,
     ResumeStatus,
-    ResumeSummaryResponse,
     ResumeUpdateRequest,
+    ResumeVersionCreateRequest,
+    ResumeVersionDetailResponse,
+    ResumeVersionListResponse,
+    ResumeVersionRestoreRequest,
+    ResumeVersionSummaryResponse,
 )
 from app.services.resume_service import (
     create_resume,
+    create_resume_version,
     delete_resume,
     duplicate_resume,
     get_resume_detail,
+    get_resume_version,
+    list_resume_versions,
     list_resumes,
-    update_resume_metadata,
+    restore_resume_version,
+    update_resume,
 )
 
 router = APIRouter(prefix="/resumes", tags=["resumes"])
@@ -67,14 +75,14 @@ async def get_user_resume(
     return await get_resume_detail(db, user_id=current_user.id, resume_id=resume_id)
 
 
-@router.patch("/{resume_id}", response_model=ResumeSummaryResponse)
+@router.patch("/{resume_id}", response_model=ResumeDetailResponse)
 async def update_user_resume(
     resume_id: uuid.UUID,
     payload: ResumeUpdateRequest,
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
-) -> ResumeSummaryResponse:
-    return await update_resume_metadata(
+) -> ResumeDetailResponse:
+    return await update_resume(
         db,
         user_id=current_user.id,
         resume_id=resume_id,
@@ -103,3 +111,66 @@ async def delete_user_resume(
 ) -> Response:
     await delete_resume(db, user_id=current_user.id, resume_id=resume_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/{resume_id}/versions", response_model=ResumeVersionListResponse)
+async def list_versions(
+    resume_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> ResumeVersionListResponse:
+    return await list_resume_versions(db, user_id=current_user.id, resume_id=resume_id)
+
+
+@router.post(
+    "/{resume_id}/versions",
+    response_model=ResumeVersionSummaryResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_version(
+    resume_id: uuid.UUID,
+    payload: ResumeVersionCreateRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> ResumeVersionSummaryResponse:
+    return await create_resume_version(
+        db,
+        user_id=current_user.id,
+        resume_id=resume_id,
+        payload=payload,
+    )
+
+
+@router.get("/{resume_id}/versions/{version_id}", response_model=ResumeVersionDetailResponse)
+async def get_version(
+    resume_id: uuid.UUID,
+    version_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> ResumeVersionDetailResponse:
+    return await get_resume_version(
+        db,
+        user_id=current_user.id,
+        resume_id=resume_id,
+        version_id=version_id,
+    )
+
+
+@router.post(
+    "/{resume_id}/versions/{version_id}/restore",
+    response_model=ResumeDetailResponse,
+)
+async def restore_version(
+    resume_id: uuid.UUID,
+    version_id: uuid.UUID,
+    payload: ResumeVersionRestoreRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> ResumeDetailResponse:
+    return await restore_resume_version(
+        db,
+        user_id=current_user.id,
+        resume_id=resume_id,
+        version_id=version_id,
+        expected_revision=payload.expected_revision,
+    )

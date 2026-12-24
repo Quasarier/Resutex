@@ -1,10 +1,10 @@
 import copy
 import uuid
 from datetime import UTC, datetime
-from typing import cast
+from typing import Any, NoReturn, cast
 
 from fastapi import HTTPException, status
-from sqlalchemy import case, func, select
+from sqlalchemy import case, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models.resume import Resume, ResumeVersion
@@ -18,6 +18,10 @@ from app.schemas.resume_api import (
     ResumeStatus,
     ResumeSummaryResponse,
     ResumeUpdateRequest,
+    ResumeVersionCreateRequest,
+    ResumeVersionDetailResponse,
+    ResumeVersionListResponse,
+    ResumeVersionSummaryResponse,
 )
 
 
@@ -36,6 +40,34 @@ def _to_summary(resume: Resume) -> ResumeSummaryResponse:
     )
 
 
+def _to_version_summary(version: ResumeVersion) -> ResumeVersionSummaryResponse:
+    return ResumeVersionSummaryResponse(
+        id=version.id,
+        resume_id=version.resume_id,
+        version_number=version.version_number,
+        label=version.label,
+        created_at=version.created_at,
+    )
+
+
+def _raise_revision_conflict(resume: Resume, expected_revision: int) -> NoReturn:
+    raise HTTPException(
+        status_code=status.HTTP_409_CONFLICT,
+        detail={
+            "code": "revision_conflict",
+            "message": (
+                "This resume was modified in another session. "
+                "Reload the latest version or choose to keep your edits."
+            ),
+            "details": {
+                "current_revision": resume.revision,
+                "expected_revision": expected_revision,
+                "updated_at": resume.updated_at.isoformat(),
+            },
+        },
+    )
+
+
 async def _get_owned_resume(
     db: AsyncSession, *, user_id: uuid.UUID, resume_id: uuid.UUID
 ) -> Resume:
@@ -50,6 +82,32 @@ async def _get_owned_resume(
             detail="Resume not found.",
         )
     return resume
+
+
+async def _count_versions(db: AsyncSession, resume_id: uuid.UUID) -> int:
+    result = await db.execute(
+        select(func.count(ResumeVersion.id)).where(ResumeVersion.resume_id == resume_id)
+    )
+    return int(result.scalar_one())
+
+
+async def _next_version_number(db: AsyncSession, resume_id: uuid.UUID) -> int:
+    result = await db.execute(
+        select(func.coalesce(func.max(ResumeVersion.version_number), 0)).where(
+            ResumeVersion.resume_id == resume_id
+        )
+    )
+    return int(result.scalar_one()) + 1
+
+
+async def _to_detail(db: AsyncSession, resume: Resume) -> ResumeDetailResponse:
+    version_count = await _count_versions(db, resume.id)
+    return ResumeDetailResponse(
+        **_to_summary(resume).model_dump(),
+        content=ResumeContent.model_validate(resume.content),
+        design=ResumeDesign.model_validate(resume.design),
+        version_count=version_count,
+    )
 
 
 async def list_resumes(
@@ -158,37 +216,50 @@ async def get_resume_detail(
     resume_id: uuid.UUID,
 ) -> ResumeDetailResponse:
     resume = await _get_owned_resume(db, user_id=user_id, resume_id=resume_id)
-    version_count_result = await db.execute(
-        select(func.count(ResumeVersion.id)).where(ResumeVersion.resume_id == resume.id)
-    )
-    version_count = int(version_count_result.scalar_one())
-
-    return ResumeDetailResponse(
-        **_to_summary(resume).model_dump(),
-        content=ResumeContent.model_validate(resume.content),
-        design=ResumeDesign.model_validate(resume.design),
-        version_count=version_count,
-    )
+    return await _to_detail(db, resume)
 
 
-async def update_resume_metadata(
+async def update_resume(
     db: AsyncSession,
     *,
     user_id: uuid.UUID,
     resume_id: uuid.UUID,
     payload: ResumeUpdateRequest,
-) -> ResumeSummaryResponse:
+) -> ResumeDetailResponse:
     resume = await _get_owned_resume(db, user_id=user_id, resume_id=resume_id)
+
+    if payload.expected_revision is not None and resume.revision != payload.expected_revision:
+        _raise_revision_conflict(resume, payload.expected_revision)
+
+    now = datetime.now(UTC)
+    values: dict[str, Any] = {
+        "revision": Resume.revision + 1,
+        "updated_at": now,
+    }
     if payload.title is not None:
-        resume.title = payload.title
+        values["title"] = payload.title
     if payload.status is not None:
-        resume.status = payload.status
-    resume.revision += 1
-    resume.updated_at = datetime.now(UTC)
+        values["status"] = payload.status
+    if payload.content is not None:
+        values["content"] = payload.content.model_dump(mode="json")
+    if payload.design is not None:
+        values["design"] = payload.design.model_dump(mode="json")
+
+    stmt = update(Resume).where(Resume.id == resume_id, Resume.user_id == user_id)
+    if payload.expected_revision is not None:
+        stmt = stmt.where(Resume.revision == payload.expected_revision)
+
+    result = await db.execute(stmt.values(**values).returning(Resume.id))
+    updated_id = result.scalar_one_or_none()
+    if updated_id is None:
+        await db.rollback()
+        latest = await _get_owned_resume(db, user_id=user_id, resume_id=resume_id)
+        _raise_revision_conflict(latest, payload.expected_revision or resume.revision)
 
     await db.commit()
-    await db.refresh(resume)
-    return _to_summary(resume)
+    db.expire_all()
+    refreshed = await _get_owned_resume(db, user_id=user_id, resume_id=resume_id)
+    return await _to_detail(db, refreshed)
 
 
 async def duplicate_resume(
@@ -243,3 +314,133 @@ async def delete_resume(
     resume = await _get_owned_resume(db, user_id=user_id, resume_id=resume_id)
     await db.delete(resume)
     await db.commit()
+
+
+async def list_resume_versions(
+    db: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    resume_id: uuid.UUID,
+) -> ResumeVersionListResponse:
+    await _get_owned_resume(db, user_id=user_id, resume_id=resume_id)
+    result = await db.execute(
+        select(ResumeVersion)
+        .where(ResumeVersion.resume_id == resume_id)
+        .order_by(ResumeVersion.version_number.desc())
+    )
+    versions = list(result.scalars().all())
+    return ResumeVersionListResponse(
+        items=[_to_version_summary(v) for v in versions],
+        total=len(versions),
+    )
+
+
+async def create_resume_version(
+    db: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    resume_id: uuid.UUID,
+    payload: ResumeVersionCreateRequest,
+) -> ResumeVersionSummaryResponse:
+    resume = await _get_owned_resume(db, user_id=user_id, resume_id=resume_id)
+    version_number = await _next_version_number(db, resume.id)
+    version = ResumeVersion(
+        resume_id=resume.id,
+        version_number=version_number,
+        label=payload.label or f"Version {version_number}",
+        content=copy.deepcopy(resume.content),
+        design=copy.deepcopy(resume.design),
+    )
+    db.add(version)
+    await db.commit()
+    await db.refresh(version)
+    return _to_version_summary(version)
+
+
+async def get_resume_version(
+    db: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    resume_id: uuid.UUID,
+    version_id: uuid.UUID,
+) -> ResumeVersionDetailResponse:
+    await _get_owned_resume(db, user_id=user_id, resume_id=resume_id)
+    result = await db.execute(
+        select(ResumeVersion).where(
+            ResumeVersion.id == version_id,
+            ResumeVersion.resume_id == resume_id,
+        )
+    )
+    version = result.scalar_one_or_none()
+    if version is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Resume version not found.",
+        )
+    return ResumeVersionDetailResponse(
+        **_to_version_summary(version).model_dump(),
+        content=ResumeContent.model_validate(version.content),
+        design=ResumeDesign.model_validate(version.design),
+    )
+
+
+async def restore_resume_version(
+    db: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    resume_id: uuid.UUID,
+    version_id: uuid.UUID,
+    expected_revision: int | None = None,
+) -> ResumeDetailResponse:
+    resume = await _get_owned_resume(db, user_id=user_id, resume_id=resume_id)
+    if expected_revision is not None and resume.revision != expected_revision:
+        _raise_revision_conflict(resume, expected_revision)
+
+    result = await db.execute(
+        select(ResumeVersion).where(
+            ResumeVersion.id == version_id,
+            ResumeVersion.resume_id == resume_id,
+        )
+    )
+    target = result.scalar_one_or_none()
+    if target is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Resume version not found.",
+        )
+
+    backup_number = await _next_version_number(db, resume.id)
+    safety_backup = ResumeVersion(
+        resume_id=resume.id,
+        version_number=backup_number,
+        label=f"Auto-backup before restoring v{target.version_number}",
+        content=copy.deepcopy(resume.content),
+        design=copy.deepcopy(resume.design),
+    )
+    db.add(safety_backup)
+
+    now = datetime.now(UTC)
+    restored_content = copy.deepcopy(target.content)
+    restored_design = copy.deepcopy(target.design)
+
+    stmt = update(Resume).where(Resume.id == resume_id, Resume.user_id == user_id)
+    if expected_revision is not None:
+        stmt = stmt.where(Resume.revision == expected_revision)
+
+    update_result = await db.execute(
+        stmt.values(
+            content=restored_content,
+            design=restored_design,
+            revision=Resume.revision + 1,
+            updated_at=now,
+        ).returning(Resume.id)
+    )
+    if update_result.scalar_one_or_none() is None:
+        await db.rollback()
+        latest = await _get_owned_resume(db, user_id=user_id, resume_id=resume_id)
+        _raise_revision_conflict(latest, expected_revision or resume.revision)
+
+    await db.commit()
+    db.expire_all()
+    refreshed = await _get_owned_resume(db, user_id=user_id, resume_id=resume_id)
+    return await _to_detail(db, refreshed)

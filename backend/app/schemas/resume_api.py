@@ -35,6 +35,9 @@ class ResumeCreateRequest(BaseModel):
 class ResumeUpdateRequest(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=160)
     status: ResumeStatus | None = None
+    content: ResumeContent | None = None
+    design: ResumeDesign | None = None
+    expected_revision: int | None = Field(default=None, ge=1)
 
     @field_validator("title")
     @classmethod
@@ -48,8 +51,15 @@ class ResumeUpdateRequest(BaseModel):
 
     @model_validator(mode="after")
     def require_at_least_one_field(self) -> "ResumeUpdateRequest":
-        if self.title is None and self.status is None:
-            raise ValueError("At least one of 'title' or 'status' must be provided.")
+        if (
+            self.title is None
+            and self.status is None
+            and self.content is None
+            and self.design is None
+        ):
+            raise ValueError(
+                "At least one of 'title', 'status', 'content', or 'design' must be provided."
+            )
         return self
 
 
@@ -83,3 +93,37 @@ class ResumeListResponse(BaseModel):
     items: list[ResumeSummaryResponse]
     total: int
     stats: DashboardOverviewStats
+
+
+class ResumeVersionCreateRequest(BaseModel):
+    label: str | None = Field(default=None, max_length=120)
+
+    @field_validator("label")
+    @classmethod
+    def strip_label(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        return cleaned or None
+
+
+class ResumeVersionRestoreRequest(BaseModel):
+    expected_revision: int | None = Field(default=None, ge=1)
+
+
+class ResumeVersionSummaryResponse(BaseModel):
+    id: uuid.UUID
+    resume_id: uuid.UUID
+    version_number: int
+    label: str | None
+    created_at: datetime
+
+
+class ResumeVersionDetailResponse(ResumeVersionSummaryResponse):
+    content: ResumeContent
+    design: ResumeDesign
+
+
+class ResumeVersionListResponse(BaseModel):
+    items: list[ResumeVersionSummaryResponse]
+    total: int
