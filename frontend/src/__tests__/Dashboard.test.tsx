@@ -72,6 +72,55 @@ describe('Dashboard & Resume Management', () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
       const url = typeof input === 'string' ? input : input.toString();
       const method = (init?.method ?? 'GET').toUpperCase();
+      const emptyContent = {
+        personalInfo: {
+          fullName: '',
+          headline: '',
+          email: '',
+          phone: '',
+          location: '',
+          website: '',
+          linkedin: '',
+          github: '',
+          customLinks: [],
+        },
+        summary: { text: '' },
+        education: [],
+        workExperience: [],
+        internships: [],
+        projects: [],
+        skills: [],
+        certifications: [],
+        achievements: [],
+        publications: [],
+        languages: [],
+        customSections: [],
+      };
+      const defaultDesign = {
+        templateId: 'classic',
+        pageSize: 'A4',
+        fontFamily: 'inter',
+        fontSizePt: 10,
+        headingScale: 1.2,
+        lineSpacing: 1.15,
+        sectionSpacingPt: 12,
+        marginsMm: { top: 15, right: 15, bottom: 15, left: 15 },
+        accentColor: '#1E3A8A',
+        sectionOrder: [
+          'summary',
+          'education',
+          'workExperience',
+          'internships',
+          'projects',
+          'skills',
+          'certifications',
+          'achievements',
+          'publications',
+          'languages',
+          'customSections',
+        ],
+        hiddenSections: [],
+      };
 
       if (method === 'POST' && url.endsWith('/resumes')) {
         return Promise.resolve(
@@ -81,8 +130,8 @@ describe('Dashboard & Resume Management', () => {
               id: '22222222-2222-2222-2222-222222222222',
               title: 'Platform Architect',
               status: 'draft',
-              content: {},
-              design: {},
+              content: emptyContent,
+              design: defaultDesign,
               version_count: 1,
             },
             201,
@@ -96,8 +145,8 @@ describe('Dashboard & Resume Management', () => {
             id: '22222222-2222-2222-2222-222222222222',
             title: 'Platform Architect',
             status: 'draft',
-            content: {},
-            design: {},
+            content: emptyContent,
+            design: defaultDesign,
             version_count: 1,
           }),
         );
@@ -127,8 +176,9 @@ describe('Dashboard & Resume Management', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Create resume' }));
 
-    expect(await screen.findByText('Platform Architect')).toBeInTheDocument();
-    expect(await screen.findByText('Structured Editor Coming in Phase 3')).toBeInTheDocument();
+    expect(await screen.findByText('Draft Preview')).toBeInTheDocument();
+    expect(screen.getByLabelText('Resume title')).toHaveValue('Platform Architect');
+    expect(screen.getByText('Personal Information')).toBeInTheDocument();
   });
 
   it('shows empty state when no resumes exist', async () => {
