@@ -1,0 +1,15 @@
+% Resutex hardened TeX Live configuration
+% Loaded via TEXMFCNF=/etc/resutex/tex: (overrides system defaults)
+
+% Strictly disable arbitrary shell execution (\write18, |command)
+shell_escape = f
+shell_escape_commands =
+
+% Restrict file read/write access strictly to paranoid/restricted modes
+% p = paranoid (no reading parent dirs or absolute paths outside TEXMF)
+% r = restricted (no writing dotfiles or parent/absolute paths)
+openin_any = p
+openout_any = r
+
+% Disable %&format first-line parsing
+parse_first_line = f
