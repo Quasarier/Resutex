@@ -2,6 +2,7 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
@@ -10,6 +11,8 @@ from app.db.session import get_db
 from app.schemas.resume_api import (
     ResumeCreateRequest,
     ResumeDetailResponse,
+    ResumeExportEnvelope,
+    ResumeImportRequest,
     ResumeListResponse,
     ResumeSortOption,
     ResumeStatus,
@@ -20,13 +23,17 @@ from app.schemas.resume_api import (
     ResumeVersionRestoreRequest,
     ResumeVersionSummaryResponse,
 )
+from app.services.render_service import sanitize_download_filename
 from app.services.resume_service import (
     create_resume,
     create_resume_version,
     delete_resume,
     duplicate_resume,
+    export_resume_json,
     get_resume_detail,
     get_resume_version,
+    import_resume_as_new,
+    import_resume_replace,
     list_resume_versions,
     list_resumes,
     restore_resume_version,
@@ -173,4 +180,45 @@ async def restore_version(
         resume_id=resume_id,
         version_id=version_id,
         expected_revision=payload.expected_revision,
+    )
+
+
+@router.get("/{resume_id}/export/json", response_model=ResumeExportEnvelope)
+async def export_json(
+    resume_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    download: bool = False,
+) -> JSONResponse:
+    envelope, title = await export_resume_json(db, user_id=current_user.id, resume_id=resume_id)
+    headers: dict[str, str] = {"X-Content-Type-Options": "nosniff"}
+    if download:
+        filename = sanitize_download_filename(title, ".json")
+        headers["Content-Disposition"] = f'attachment; filename="{filename}"'
+        headers["Cache-Control"] = "private, no-store"
+    return JSONResponse(content=envelope.model_dump(mode="json"), headers=headers)
+
+
+@router.post(
+    "/import/json",
+    response_model=ResumeDetailResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def import_json_new(
+    payload: ResumeImportRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> ResumeDetailResponse:
+    return await import_resume_as_new(db, user_id=current_user.id, payload=payload)
+
+
+@router.post("/{resume_id}/import/json", response_model=ResumeDetailResponse)
+async def import_json_replace(
+    resume_id: uuid.UUID,
+    payload: ResumeImportRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> ResumeDetailResponse:
+    return await import_resume_replace(
+        db, user_id=current_user.id, resume_id=resume_id, payload=payload
     )

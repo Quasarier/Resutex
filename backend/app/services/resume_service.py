@@ -1,18 +1,24 @@
 import copy
+import json
 import uuid
 from datetime import UTC, datetime
 from typing import Any, NoReturn, cast
 
 from fastapi import HTTPException, status
+from pydantic import ValidationError
 from sqlalchemy import case, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.db.models.resume import Resume, ResumeVersion
 from app.schemas.resume import ResumeContent, ResumeDesign, create_empty_resume_document
 from app.schemas.resume_api import (
     DashboardOverviewStats,
     ResumeCreateRequest,
     ResumeDetailResponse,
+    ResumeExportEnvelope,
+    ResumeExportMetadata,
+    ResumeImportRequest,
     ResumeListResponse,
     ResumeSortOption,
     ResumeStatus,
@@ -23,7 +29,7 @@ from app.schemas.resume_api import (
     ResumeVersionListResponse,
     ResumeVersionSummaryResponse,
 )
-from app.services.template_registry import get_template_default_design
+from app.services.template_registry import get_template_default_design, get_template_registry
 
 
 def _to_summary(resume: Resume) -> ResumeSummaryResponse:
@@ -441,6 +447,206 @@ async def restore_resume_version(
         await db.rollback()
         latest = await _get_owned_resume(db, user_id=user_id, resume_id=resume_id)
         _raise_revision_conflict(latest, expected_revision or resume.revision)
+
+    await db.commit()
+    db.expire_all()
+    refreshed = await _get_owned_resume(db, user_id=user_id, resume_id=resume_id)
+    return await _to_detail(db, refreshed)
+
+
+def _parse_and_validate_import_document(
+    payload: ResumeImportRequest,
+) -> tuple[dict[str, Any], dict[str, Any], str | None]:
+    """Validate imported JSON envelope or canonical resume.v1 document."""
+    settings = get_settings()
+    raw_bytes = json.dumps(payload.document, ensure_ascii=False).encode("utf-8")
+    if len(raw_bytes) > settings.resume_import_max_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+            detail={
+                "code": "import_too_large",
+                "message": (
+                    f"Imported JSON exceeds maximum allowed size "
+                    f"({settings.resume_import_max_bytes} bytes)."
+                ),
+            },
+        )
+
+    doc = payload.document
+    export_format = doc.get("exportFormat")
+    if export_format is not None and export_format != "resutex.resume.export.v1":
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={
+                "code": "incompatible_export_format",
+                "message": f"Unsupported export format: {export_format!r}.",
+            },
+        )
+
+    schema_version = doc.get("schemaVersion")
+    if schema_version != "1.0.0":
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={
+                "code": "incompatible_schema_version",
+                "message": (f"Incompatible schema version {schema_version!r}. Expected '1.0.0'."),
+            },
+        )
+
+    if "content" not in doc or "design" not in doc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={
+                "code": "invalid_import_structure",
+                "message": "Imported document must contain 'content' and 'design' objects.",
+            },
+        )
+
+    try:
+        validated_content = ResumeContent.model_validate(doc["content"])
+        validated_design = ResumeDesign.model_validate(doc["design"])
+    except ValidationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={
+                "code": "invalid_resume_schema",
+                "message": "Imported resume failed canonical schema validation.",
+                "details": {"errors": exc.errors(include_url=False, include_input=False)},
+            },
+        ) from exc
+
+    registry = get_template_registry()
+    valid_ids = {t.id for t in registry.templates}
+    if validated_design.templateId not in valid_ids:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={
+                "code": "unknown_template",
+                "message": f"Unsupported template: {validated_design.templateId}",
+            },
+        )
+
+    inferred_title: str | None = payload.title
+    if not inferred_title:
+        meta = doc.get("metadata")
+        if isinstance(meta, dict) and isinstance(meta.get("title"), str):
+            candidate = meta["title"].strip()
+            if candidate:
+                inferred_title = candidate[:160]
+    if not inferred_title and validated_content.personalInfo.fullName.strip():
+        inferred_title = f"{validated_content.personalInfo.fullName.strip()} Resume"[:160]
+
+    return (
+        validated_content.model_dump(mode="json"),
+        validated_design.model_dump(mode="json"),
+        inferred_title,
+    )
+
+
+async def export_resume_json(
+    db: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    resume_id: uuid.UUID,
+) -> tuple[ResumeExportEnvelope, str]:
+    resume = await _get_owned_resume(db, user_id=user_id, resume_id=resume_id)
+    envelope = ResumeExportEnvelope(
+        exportedAt=datetime.now(UTC),
+        schemaVersion="1.0.0",
+        metadata=ResumeExportMetadata(
+            resume_id=resume.id,
+            title=resume.title,
+            status=cast(ResumeStatus, resume.status),
+            revision=resume.revision,
+        ),
+        content=ResumeContent.model_validate(resume.content),
+        design=ResumeDesign.model_validate(resume.design),
+    )
+    return (envelope, resume.title)
+
+
+async def import_resume_as_new(
+    db: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    payload: ResumeImportRequest,
+) -> ResumeDetailResponse:
+    content_dict, design_dict, inferred_title = _parse_and_validate_import_document(payload)
+    title = inferred_title or "Imported Resume"
+
+    resume = Resume(
+        user_id=user_id,
+        title=title,
+        status="draft",
+        schema_version="1.0.0",
+        content=content_dict,
+        design=design_dict,
+        revision=1,
+    )
+    db.add(resume)
+    await db.flush()
+
+    snapshot = ResumeVersion(
+        resume_id=resume.id,
+        version_number=1,
+        label="Imported from JSON",
+        content=copy.deepcopy(content_dict),
+        design=copy.deepcopy(design_dict),
+    )
+    db.add(snapshot)
+    await db.commit()
+    await db.refresh(resume)
+
+    return ResumeDetailResponse(
+        **_to_summary(resume).model_dump(),
+        content=ResumeContent.model_validate(resume.content),
+        design=ResumeDesign.model_validate(resume.design),
+        version_count=1,
+    )
+
+
+async def import_resume_replace(
+    db: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    resume_id: uuid.UUID,
+    payload: ResumeImportRequest,
+) -> ResumeDetailResponse:
+    resume = await _get_owned_resume(db, user_id=user_id, resume_id=resume_id)
+    if payload.expected_revision is not None and resume.revision != payload.expected_revision:
+        _raise_revision_conflict(resume, payload.expected_revision)
+
+    content_dict, design_dict, inferred_title = _parse_and_validate_import_document(payload)
+
+    backup_number = await _next_version_number(db, resume.id)
+    safety_backup = ResumeVersion(
+        resume_id=resume.id,
+        version_number=backup_number,
+        label=f"Auto-backup before JSON import (rev {resume.revision})",
+        content=copy.deepcopy(resume.content),
+        design=copy.deepcopy(resume.design),
+    )
+    db.add(safety_backup)
+
+    now = datetime.now(UTC)
+    values: dict[str, Any] = {
+        "content": content_dict,
+        "design": design_dict,
+        "revision": Resume.revision + 1,
+        "updated_at": now,
+    }
+    if inferred_title and payload.title:
+        values["title"] = payload.title
+
+    stmt = update(Resume).where(Resume.id == resume_id, Resume.user_id == user_id)
+    if payload.expected_revision is not None:
+        stmt = stmt.where(Resume.revision == payload.expected_revision)
+
+    update_result = await db.execute(stmt.values(**values).returning(Resume.id))
+    if update_result.scalar_one_or_none() is None:
+        await db.rollback()
+        latest = await _get_owned_resume(db, user_id=user_id, resume_id=resume_id)
+        _raise_revision_conflict(latest, payload.expected_revision or resume.revision)
 
     await db.commit()
     db.expire_all()

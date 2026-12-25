@@ -37,6 +37,24 @@ class Settings(BaseSettings):
         alias="DATABASE_URL",
     )
 
+    # Redis / ARQ async rendering queue & artifact storage
+    redis_url: str = Field(default="redis://localhost:6380/0", alias="REDIS_URL")
+    artifact_storage_backend: Literal["local"] = Field(
+        default="local", alias="ARTIFACT_STORAGE_BACKEND"
+    )
+    artifact_storage_dir: str = Field(default="./.local_artifacts", alias="ARTIFACT_STORAGE_DIR")
+    renderer_version: str = Field(default="0.1.0", alias="RENDERER_VERSION")
+    font_build_version: str = Field(default="2026.05-bookworm-6fonts", alias="FONT_BUILD_VERSION")
+    render_job_timeout_seconds: int = Field(
+        default=20, ge=5, le=120, alias="RENDER_JOB_TIMEOUT_SECONDS"
+    )
+    render_job_max_attempts: int = Field(default=3, ge=1, le=5, alias="RENDER_JOB_MAX_ATTEMPTS")
+    render_rate_limit_per_minute: int = Field(
+        default=20, ge=1, le=200, alias="RENDER_RATE_LIMIT_PER_MINUTE"
+    )
+    render_max_pages: int = Field(default=10, ge=1, le=25)
+    resume_import_max_bytes: int = Field(default=512 * 1024, ge=1024)
+
     # Authentication & session settings (compatible with both same-origin proxy & shared domain)
     jwt_secret_key: str = Field(default=DEV_DEFAULT_JWT_SECRET, alias="JWT_SECRET_KEY")
     jwt_algorithm: str = Field(default="HS256", alias="JWT_ALGORITHM")

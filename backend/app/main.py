@@ -9,12 +9,14 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes.auth import router as auth_router
 from app.api.routes.health import router as health_router
+from app.api.routes.renders import router as renders_router
 from app.api.routes.resumes import router as resumes_router
 from app.api.routes.templates import router as templates_router
 from app.core.config import get_settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import configure_logging, request_id_ctx
 from app.db.session import dispose_engine
+from app.services.render_queue import close_render_queue_client
 
 logger = logging.getLogger("resutex.access")
 
@@ -27,6 +29,7 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
         "Starting %s v%s (%s)", settings.app_name, settings.app_version, settings.app_env
     )
     yield
+    await close_render_queue_client()
     await dispose_engine()
     logging.getLogger(__name__).info("Shutdown complete.")
 
@@ -78,6 +81,7 @@ def create_app() -> FastAPI:
     application.include_router(auth_router, prefix="/api")
     application.include_router(resumes_router, prefix="/api")
     application.include_router(templates_router, prefix="/api")
+    application.include_router(renders_router, prefix="/api")
 
     return application
 

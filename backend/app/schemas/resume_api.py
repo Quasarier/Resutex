@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -119,3 +119,35 @@ class ResumeVersionDetailResponse(ResumeVersionSummaryResponse):
 class ResumeVersionListResponse(BaseModel):
     items: list[ResumeVersionSummaryResponse]
     total: int
+
+
+class ResumeExportMetadata(BaseModel):
+    resume_id: uuid.UUID
+    title: str
+    status: ResumeStatus
+    revision: int
+
+
+class ResumeExportEnvelope(BaseModel):
+    exportFormat: Literal["resutex.resume.export.v1"] = "resutex.resume.export.v1"  # noqa: N815
+    exportedAt: datetime  # noqa: N815
+    schemaVersion: Literal["1.0.0"] = "1.0.0"  # noqa: N815
+    metadata: ResumeExportMetadata
+    content: ResumeContent
+    design: ResumeDesign
+
+
+class ResumeImportRequest(BaseModel):
+    """Import wrapper supporting either raw resume.v1 or resutex.resume.export.v1."""
+
+    document: dict[str, Any]
+    title: str | None = Field(default=None, max_length=160)
+    expected_revision: int | None = Field(default=None, ge=1)
+
+    @field_validator("title")
+    @classmethod
+    def strip_import_title(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        return cleaned or None
