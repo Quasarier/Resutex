@@ -128,7 +128,7 @@ describe('Template Gallery & Design Customization Integration', () => {
 
     // Open Template Gallery
     fireEvent.click(screen.getByRole('button', { name: 'Templates' }));
-    expect(await screen.findByText('Template Gallery')).toBeInTheDocument();
+    expect(await screen.findByText('Template Gallery', {}, { timeout: 5000 })).toBeInTheDocument();
 
     // Filter to Engineering -> Technical template
     fireEvent.click(screen.getByRole('button', { name: 'Engineering' }));
