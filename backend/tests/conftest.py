@@ -6,7 +6,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 
 from app.core.config import get_settings
-from app.core.rate_limit import rate_limiter
+from app.core.rate_limit import rate_limiter, reset_rate_limiter_redis_sync
 from app.db.session import dispose_engine, get_engine
 from app.main import app
 from app.services.email import default_email_transport
@@ -29,6 +29,7 @@ async def db_clean(monkeypatch: pytest.MonkeyPatch) -> AsyncGenerator[None, None
     monkeypatch.setenv("RATE_LIMIT_ENABLED", "false")
     get_settings.cache_clear()
     rate_limiter.reset()
+    reset_rate_limiter_redis_sync()
     default_email_transport.outbox.clear()
 
     async with get_engine().begin() as conn:
@@ -41,4 +42,5 @@ async def db_clean(monkeypatch: pytest.MonkeyPatch) -> AsyncGenerator[None, None
     await dispose_engine()
     get_settings.cache_clear()
     rate_limiter.reset()
+    reset_rate_limiter_redis_sync()
     default_email_transport.outbox.clear()

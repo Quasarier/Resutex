@@ -75,6 +75,15 @@ class Settings(BaseSettings):
     refresh_cookie_name: str = "resutex_refresh_token"
     csrf_cookie_name: str = "resutex_csrf_token"
     rate_limit_enabled: bool = Field(default=True, alias="RATE_LIMIT_ENABLED")
+    rate_limit_backend: Literal["auto", "redis", "memory"] = Field(
+        default="auto", alias="RATE_LIMIT_BACKEND"
+    )
+    rate_limit_fail_mode: Literal["fallback", "closed"] = Field(
+        default="fallback", alias="RATE_LIMIT_FAIL_MODE"
+    )
+    max_request_body_bytes: int = Field(
+        default=1024 * 1024, ge=65536, le=10 * 1024 * 1024, alias="MAX_REQUEST_BODY_BYTES"
+    )
 
     # AI Resume Assistant (Phase 8 — strictly backend-only, OpenAI-compatible)
     ai_enabled: bool = Field(default=True, alias="AI_ENABLED")
@@ -140,10 +149,15 @@ class Settings(BaseSettings):
 def get_settings() -> Settings:
     """Return cached settings instance."""
     settings = Settings()
-    if settings.app_env.lower() == "production" and (
-        settings.jwt_secret_key == DEV_DEFAULT_JWT_SECRET or len(settings.jwt_secret_key) < 32
-    ):
-        logger.warning(
-            "JWT_SECRET_KEY is using a development default or is shorter than 32 characters."
-        )
+    if settings.app_env.lower() == "production":
+        if settings.jwt_secret_key == DEV_DEFAULT_JWT_SECRET or len(settings.jwt_secret_key) < 32:
+            logger.warning(
+                "JWT_SECRET_KEY is using a development default or is shorter than 32 characters."
+            )
+        if not settings.cookie_secure:
+            logger.warning("COOKIE_SECURE is false in production; HTTPS cookies are recommended.")
+        if settings.debug:
+            logger.warning("DEBUG is enabled in production; set DEBUG=false.")
+        if "*" in settings.cors_origins:
+            logger.warning("CORS_ORIGINS contains wildcard '*' in production.")
     return settings

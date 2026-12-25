@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.api.routes.ai import router as ai_router
 from app.api.routes.ats import router as ats_router
@@ -17,6 +18,7 @@ from app.api.routes.templates import router as templates_router
 from app.core.config import get_settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import configure_logging, request_id_ctx
+from app.core.rate_limit import close_rate_limiter_redis
 from app.db.session import dispose_engine
 from app.services.render_queue import close_render_queue_client
 
@@ -31,6 +33,7 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
         "Starting %s v%s (%s)", settings.app_name, settings.app_version, settings.app_env
     )
     yield
+    await close_rate_limiter_redis()
     await close_render_queue_client()
     await dispose_engine()
     logging.getLogger(__name__).info("Shutdown complete.")
@@ -64,9 +67,44 @@ def create_app() -> FastAPI:
         token = request_id_ctx.set(req_id)
         start = time.perf_counter()
         try:
+            content_length_raw = request.headers.get("content-length")
+            if content_length_raw is not None:
+                try:
+                    content_length = int(content_length_raw)
+                except ValueError:
+                    content_length = 0
+                if content_length > settings.max_request_body_bytes:
+                    err_resp = JSONResponse(
+                        status_code=413,
+                        content={
+                            "error": {
+                                "code": "payload_too_large",
+                                "message": (
+                                    f"Request body exceeds maximum allowed size "
+                                    f"({settings.max_request_body_bytes} bytes)."
+                                ),
+                            }
+                        },
+                    )
+                    err_resp.headers["X-Request-ID"] = req_id
+                    err_resp.headers["X-Content-Type-Options"] = "nosniff"
+                    return err_resp
+
             response = await call_next(request)
             elapsed_ms = round((time.perf_counter() - start) * 1000, 2)
             response.headers["X-Request-ID"] = req_id
+            response.headers["X-Content-Type-Options"] = "nosniff"
+            response.headers["X-Frame-Options"] = "DENY"
+            response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+            response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+            if "application/pdf" not in response.headers.get("content-type", "").lower():
+                response.headers["Content-Security-Policy"] = (
+                    "default-src 'none'; frame-ancestors 'none'"
+                )
+            if settings.cookie_secure:
+                response.headers["Strict-Transport-Security"] = (
+                    "max-age=31536000; includeSubDomains"
+                )
             logger.info(
                 "%s %s -> %s (%sms)",
                 request.method,

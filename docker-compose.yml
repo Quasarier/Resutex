@@ -55,6 +55,9 @@ services:
       COOKIE_SAMESITE: ${COOKIE_SAMESITE:-lax}
       COOKIE_DOMAIN: ${COOKIE_DOMAIN:-}
       RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
+      RATE_LIMIT_BACKEND: ${RATE_LIMIT_BACKEND:-auto}
+      RATE_LIMIT_FAIL_MODE: ${RATE_LIMIT_FAIL_MODE:-fallback}
+      MAX_REQUEST_BODY_BYTES: ${MAX_REQUEST_BODY_BYTES:-1048576}
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-resutex}:${POSTGRES_PASSWORD:-resutex_dev_password_change_me}@postgres:5432/${POSTGRES_DB:-resutex}
       REDIS_URL: redis://redis:6379/0
       ARTIFACT_STORAGE_BACKEND: local

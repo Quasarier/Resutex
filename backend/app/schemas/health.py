@@ -13,3 +13,15 @@ class HealthResponse(BaseModel):
     environment: str
     database: Literal["connected", "disconnected"]
     timestamp: datetime
+
+
+class ReadinessResponse(BaseModel):
+    """Deep readiness check covering DB, Redis, and artifact storage."""
+
+    status: Literal["ready", "degraded"]
+    service: str
+    version: str
+    database: Literal["connected", "disconnected"]
+    redis: Literal["connected", "disconnected"]
+    storage: Literal["ok", "unavailable"]
+    timestamp: datetime

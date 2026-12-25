@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
-from app.core.rate_limit import rate_limiter
+from app.core.rate_limit import acquire_ai_quota_slot, check_rate_limit, release_ai_quota_slot
 from app.db.models.ai_usage_log import AiUsageLog
 from app.schemas.ai_api import (
     AI_DISCLAIMER,
@@ -126,10 +126,14 @@ async def _enforce_user_ai_limits(
     settings: Settings,
     provider_name: str,
     model_name: str,
-) -> None:
-    if settings.rate_limit_enabled and not rate_limiter.check(
-        f"ai_user:{user_id}", settings.ai_rate_limit_per_minute, 60
-    ):
+) -> str | None:
+    allowed = await check_rate_limit(
+        f"ai_user:{user_id}",
+        max_requests=settings.ai_rate_limit_per_minute,
+        window_seconds=60,
+        settings=settings,
+    )
+    if not allowed:
         await _log_usage(
             db,
             user_id=user_id,
@@ -153,7 +157,14 @@ async def _enforce_user_ai_limits(
         )
 
     used_today = await _count_used_today(db, user_id)
-    if used_today >= settings.ai_daily_user_quota:
+    slot_id = await acquire_ai_quota_slot(
+        str(user_id),
+        used_today=used_today,
+        daily_quota=settings.ai_daily_user_quota,
+        ttl_seconds=int(settings.ai_timeout_seconds) + 30,
+        settings=settings,
+    )
+    if slot_id is None:
         await _log_usage(
             db,
             user_id=user_id,
@@ -175,6 +186,7 @@ async def _enforce_user_ai_limits(
                 ),
             },
         )
+    return slot_id
 
 
 def _materialize_suggestions(
@@ -277,7 +289,7 @@ async def run_writing_assist(
         )
         raise _raise_provider_http_error(err)
 
-    await _enforce_user_ai_limits(
+    slot_id = await _enforce_user_ai_limits(
         db,
         user_id=user_id,
         resume_id=resume.id,
@@ -288,41 +300,69 @@ async def run_writing_assist(
         model_name=provider.model_name,
     )
 
-    content = ResumeContent.model_validate(resume.content)
-    resume_ctx = build_pii_minimized_resume_context(
-        content, target_section=payload.target_section, entry_id=payload.entry_id
-    )
-    user_context = (
-        sanitize_untrusted_text(payload.user_context, max_chars=1000)
-        if payload.user_context
-        else None
-    )
-    corpus = build_resume_factual_corpus(content)
-    if user_context:
-        corpus = f"{corpus} {user_context.lower()}"
-
-    injection_hits = detect_prompt_injection_signals(user_context or "")
-    for value in corpus.split("\n"):
-        if detect_prompt_injection_signals(value):
-            injection_hits.append("resume_text_signal")
-            break
-
-    system_prompt, user_prompt = build_writing_prompts(
-        target_section=payload.target_section,
-        goal=payload.goal,
-        resume_context=resume_ctx,
-        user_context=user_context,
-    )
-
     try:
-        result = await provider.complete_json(system_prompt=system_prompt, user_prompt=user_prompt)
-        parsed = parse_strict_json_output(result.content, RawLlmWritingOutput)
-    except AiProviderError as exc:
-        logger.warning(
-            "AI writing request failed: endpoint=writing status=%s code=%s",
-            exc.http_status,
-            exc.code,
+        content = ResumeContent.model_validate(resume.content)
+        resume_ctx = build_pii_minimized_resume_context(
+            content, target_section=payload.target_section, entry_id=payload.entry_id
         )
+        user_context = (
+            sanitize_untrusted_text(payload.user_context, max_chars=1000)
+            if payload.user_context
+            else None
+        )
+        corpus = build_resume_factual_corpus(content)
+        if user_context:
+            corpus = f"{corpus} {user_context.lower()}"
+
+        injection_hits = detect_prompt_injection_signals(user_context or "")
+        for value in corpus.split("\n"):
+            if detect_prompt_injection_signals(value):
+                injection_hits.append("resume_text_signal")
+                break
+
+        system_prompt, user_prompt = build_writing_prompts(
+            target_section=payload.target_section,
+            goal=payload.goal,
+            resume_context=resume_ctx,
+            user_context=user_context,
+        )
+
+        try:
+            result = await provider.complete_json(
+                system_prompt=system_prompt, user_prompt=user_prompt
+            )
+            parsed = parse_strict_json_output(result.content, RawLlmWritingOutput)
+        except AiProviderError as exc:
+            logger.warning(
+                "AI writing request failed: endpoint=writing status=%s code=%s",
+                exc.http_status,
+                exc.code,
+            )
+            await _log_usage(
+                db,
+                user_id=user_id,
+                resume_id=resume.id,
+                endpoint="writing",
+                target_section=payload.target_section,
+                provider_name=provider.provider_name,
+                model_name=provider.model_name,
+                usage_status=_usage_status_for_error(exc),
+                error_code=exc.code,
+            )
+            raise _raise_provider_http_error(exc) from exc
+
+        suggestions = _materialize_suggestions(
+            content,
+            parsed.suggestions,
+            corpus=corpus,
+            allowed_section=payload.target_section,
+        )
+        questions = [
+            sanitize_untrusted_text(q, max_chars=300)
+            for q in parsed.clarifying_questions
+            if q.strip()
+        ]
+
         await _log_usage(
             db,
             user_id=user_id,
@@ -330,37 +370,16 @@ async def run_writing_assist(
             endpoint="writing",
             target_section=payload.target_section,
             provider_name=provider.provider_name,
-            model_name=provider.model_name,
-            usage_status=_usage_status_for_error(exc),
-            error_code=exc.code,
+            model_name=result.model,
+            usage_status="succeeded",
+            prompt_tokens=result.prompt_tokens,
+            completion_tokens=result.completion_tokens,
+            total_tokens=result.total_tokens,
+            latency_ms=result.latency_ms,
         )
-        raise _raise_provider_http_error(exc) from exc
-
-    suggestions = _materialize_suggestions(
-        content,
-        parsed.suggestions,
-        corpus=corpus,
-        allowed_section=payload.target_section,
-    )
-    questions = [
-        sanitize_untrusted_text(q, max_chars=300) for q in parsed.clarifying_questions if q.strip()
-    ]
-
-    await _log_usage(
-        db,
-        user_id=user_id,
-        resume_id=resume.id,
-        endpoint="writing",
-        target_section=payload.target_section,
-        provider_name=provider.provider_name,
-        model_name=result.model,
-        usage_status="succeeded",
-        prompt_tokens=result.prompt_tokens,
-        completion_tokens=result.completion_tokens,
-        total_tokens=result.total_tokens,
-        latency_ms=result.latency_ms,
-    )
-    quota = await _build_quota_snapshot(db, user_id=user_id, settings=settings)
+        quota = await _build_quota_snapshot(db, user_id=user_id, settings=settings)
+    finally:
+        await release_ai_quota_slot(str(user_id), slot_id, settings=settings)
 
     return AiWritingResponse(
         resume_id=resume.id,
@@ -405,7 +424,7 @@ async def run_jd_tailor(
         )
         raise _raise_provider_http_error(err)
 
-    await _enforce_user_ai_limits(
+    slot_id = await _enforce_user_ai_limits(
         db,
         user_id=user_id,
         resume_id=resume.id,
@@ -416,41 +435,69 @@ async def run_jd_tailor(
         model_name=provider.model_name,
     )
 
-    content = ResumeContent.model_validate(resume.content)
-    clean_jd = sanitize_untrusted_text(payload.job_description, max_chars=20000)
-    if len(clean_jd) < 20:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail={
-                "code": "invalid_job_description",
-                "message": "Please paste at least 20 characters of job description text.",
-            },
-        )
-
-    # Reuse Phase 7 deterministic ATS JD comparison — never duplicate its engine.
-    deterministic_cmp, _ = compare_job_description(content, clean_jd)
-    resume_ctx = build_pii_minimized_resume_context(content, target_section=None)
-    corpus = build_resume_factual_corpus(content)
-
-    injection_hits = detect_prompt_injection_signals(clean_jd)
-    if detect_prompt_injection_signals(corpus):
-        injection_hits.append("resume_text_signal")
-
-    system_prompt, user_prompt = build_tailor_prompts(
-        resume_context=resume_ctx,
-        job_description=clean_jd,
-        deterministic_comparison=deterministic_cmp,
-    )
-
     try:
-        result = await provider.complete_json(system_prompt=system_prompt, user_prompt=user_prompt)
-        parsed = parse_strict_json_output(result.content, RawLlmTailorOutput)
-    except AiProviderError as exc:
-        logger.warning(
-            "AI tailor request failed: endpoint=tailor status=%s code=%s",
-            exc.http_status,
-            exc.code,
+        content = ResumeContent.model_validate(resume.content)
+        clean_jd = sanitize_untrusted_text(payload.job_description, max_chars=20000)
+        if len(clean_jd) < 20:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail={
+                    "code": "invalid_job_description",
+                    "message": "Please paste at least 20 characters of job description text.",
+                },
+            )
+
+        # Reuse Phase 7 deterministic ATS JD comparison — never duplicate its engine.
+        deterministic_cmp, _ = compare_job_description(content, clean_jd)
+        resume_ctx = build_pii_minimized_resume_context(content, target_section=None)
+        corpus = build_resume_factual_corpus(content)
+
+        injection_hits = detect_prompt_injection_signals(clean_jd)
+        if detect_prompt_injection_signals(corpus):
+            injection_hits.append("resume_text_signal")
+
+        system_prompt, user_prompt = build_tailor_prompts(
+            resume_context=resume_ctx,
+            job_description=clean_jd,
+            deterministic_comparison=deterministic_cmp,
         )
+
+        try:
+            result = await provider.complete_json(
+                system_prompt=system_prompt, user_prompt=user_prompt
+            )
+            parsed = parse_strict_json_output(result.content, RawLlmTailorOutput)
+        except AiProviderError as exc:
+            logger.warning(
+                "AI tailor request failed: endpoint=tailor status=%s code=%s",
+                exc.http_status,
+                exc.code,
+            )
+            await _log_usage(
+                db,
+                user_id=user_id,
+                resume_id=resume.id,
+                endpoint="tailor",
+                target_section=None,
+                provider_name=provider.provider_name,
+                model_name=provider.model_name,
+                usage_status=_usage_status_for_error(exc),
+                error_code=exc.code,
+            )
+            raise _raise_provider_http_error(exc) from exc
+
+        suggestions = _materialize_suggestions(content, parsed.suggestions, corpus=corpus)
+        questions = [
+            sanitize_untrusted_text(q, max_chars=300)
+            for q in parsed.clarifying_questions
+            if q.strip()
+        ]
+        not_evidenced = [
+            sanitize_untrusted_text(item, max_chars=240)
+            for item in parsed.requirements_not_evidenced
+            if item.strip()
+        ]
+
         await _log_usage(
             db,
             user_id=user_id,
@@ -458,37 +505,16 @@ async def run_jd_tailor(
             endpoint="tailor",
             target_section=None,
             provider_name=provider.provider_name,
-            model_name=provider.model_name,
-            usage_status=_usage_status_for_error(exc),
-            error_code=exc.code,
+            model_name=result.model,
+            usage_status="succeeded",
+            prompt_tokens=result.prompt_tokens,
+            completion_tokens=result.completion_tokens,
+            total_tokens=result.total_tokens,
+            latency_ms=result.latency_ms,
         )
-        raise _raise_provider_http_error(exc) from exc
-
-    suggestions = _materialize_suggestions(content, parsed.suggestions, corpus=corpus)
-    questions = [
-        sanitize_untrusted_text(q, max_chars=300) for q in parsed.clarifying_questions if q.strip()
-    ]
-    not_evidenced = [
-        sanitize_untrusted_text(item, max_chars=240)
-        for item in parsed.requirements_not_evidenced
-        if item.strip()
-    ]
-
-    await _log_usage(
-        db,
-        user_id=user_id,
-        resume_id=resume.id,
-        endpoint="tailor",
-        target_section=None,
-        provider_name=provider.provider_name,
-        model_name=result.model,
-        usage_status="succeeded",
-        prompt_tokens=result.prompt_tokens,
-        completion_tokens=result.completion_tokens,
-        total_tokens=result.total_tokens,
-        latency_ms=result.latency_ms,
-    )
-    quota = await _build_quota_snapshot(db, user_id=user_id, settings=settings)
+        quota = await _build_quota_snapshot(db, user_id=user_id, settings=settings)
+    finally:
+        await release_ai_quota_slot(str(user_id), slot_id, settings=settings)
 
     return AiTailorResponse(
         resume_id=resume.id,
