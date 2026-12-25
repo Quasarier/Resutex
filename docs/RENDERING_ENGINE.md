@@ -194,8 +194,18 @@ docker run --rm --network=none --read-only --tmpfs /tmp:rw,noexec,nosuid,size=25
 
 ### Docker Compose Profile
 
-The `rendering` service is defined under `profiles: ["rendering"]` so standard `docker compose up` for Phases 1–4 remains unchanged:
+The standalone CLI `rendering` service remains available under `profiles: ["rendering"]` (`network_mode: none`):
 
 ```powershell
 docker compose --profile rendering build rendering
 ```
+
+### Asynchronous Redis + ARQ Worker (Phase 6)
+
+`rendering/resutex_render/worker.py` wraps `RenderingEngine` in an ARQ worker (`arq resutex_render.worker.WorkerSettings`) with **zero FastAPI imports**:
+
+- **Network isolation:** In `docker-compose.yml`, `rendering-worker` attaches exclusively to `resutex-internal` (`internal: true` — no outbound internet access), runs as non-root `renderer` (`uid 10001`), uses a read-only root filesystem with `/tmp` tmpfs (`noexec,nosuid,size=256m`), and caps CPU/memory (`2.0` CPUs, `1g` RAM).
+- **Subprocess secret isolation:** Even though the worker reads `DATABASE_URL` and `REDIS_URL` to update job rows and dequeue jobs, `XeLaTeXBackend.compile` passes a strictly stripped environment to `xelatex`, so DB/Redis credentials are never visible to TeX compilation.
+- **Artifact volume:** `rendering-worker` writes validated PDFs atomically to `resutex_artifacts:/var/lib/resutex/artifacts:rw`, while `backend` mounts the same volume read-only (`:ro`).
+- **Retry & restart recovery:** Transient/retryable errors (`TIMEOUT`, `OUTPUT_MISSING`, `INTERNAL_ERROR`) trigger exponential-backoff `arq.Retry` up to `max_attempts`; non-retryable errors mark `failed` immediately. On startup, `recover_interrupted_jobs` re-queues or fails any rows left in `processing` after an unclean worker restart.
+- **Host port mapping:** Redis maps `${REDIS_HOST_PORT:-6380}:6379` to avoid host port `6379` conflicts.

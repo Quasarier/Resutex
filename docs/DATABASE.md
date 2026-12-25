@@ -7,6 +7,7 @@
 
 1. `0001_initial_foundation` — Enables `pgcrypto` extension.
 2. `0002_auth_and_resumes` — Creates `users`, `refresh_tokens`, `password_reset_tokens`, `resumes`, and `resume_versions`.
+3. `0003_render_jobs` — Creates `render_jobs` for durable async Redis/ARQ rendering, caching, and artifact metadata.
 
 ## Schema Overview (Phase 2)
 
@@ -58,6 +59,29 @@
 - `design` (`JSONB`)
 - `created_at` (`TIMESTAMPTZ`)
 - Unique constraint: `uq_resume_versions_resume_num (resume_id, version_number)`
+
+### `render_jobs` (Phase 6)
+- `id` (`UUID`, PK)
+- `user_id` (`UUID`, FK → `users.id` `ON DELETE CASCADE`, indexed)
+- `resume_id` (`UUID`, FK → `resumes.id` `ON DELETE CASCADE`, indexed)
+- `resume_version_id` (`UUID`, FK → `resume_versions.id` `ON DELETE SET NULL`, nullable)
+- `source_job_id` (`UUID`, FK → `render_jobs.id` `ON DELETE SET NULL`, nullable; tracks cache hits & retries)
+- `resume_revision` (`INTEGER`)
+- `status` (`VARCHAR(24)`, check `status IN ('queued', 'processing', 'completed', 'failed', 'cancelled')`)
+- `progress` (`INTEGER`, check `0 <= progress <= 100`)
+- `input_hash` (`VARCHAR(64)`, SHA-256 cache key)
+- `template_id`, `template_version`, `renderer_version`, `font_build_version`, `compiler`
+- `idempotency_key` (`VARCHAR(128)`, nullable; partial unique index per user)
+- `cache_hit` (`BOOLEAN`)
+- `attempts`, `max_attempts`, `arq_job_id`
+- `storage_key`, `pdf_sha256`, `page_count`, `size_bytes`, `duration_ms`
+- `error_code`, `error_message`, `diagnostics` (`JSONB`, nullable)
+- `snapshot_content`, `snapshot_design` (`JSONB`, immutable snapshot rendered by worker)
+- `created_at`, `started_at`, `completed_at`, `cancelled_at`, `updated_at` (`TIMESTAMPTZ`)
+- Indexes:
+  - `ix_render_jobs_user_resume_created (user_id, resume_id, created_at)`
+  - `ix_render_jobs_user_hash_status (user_id, input_hash, status)`
+  - `uq_render_jobs_user_idempotency (user_id, idempotency_key) WHERE idempotency_key IS NOT NULL`
 
 ## Common Migration Commands
 

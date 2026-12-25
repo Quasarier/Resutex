@@ -79,3 +79,27 @@ Extended optional `ResumeDesign` properties (backward-compatible with Phase 1–
 - `density` (`comfortable` | `balanced` | `compact`)
 - `dateFormat` (`month_year` | `iso` | `year_only`)
 - `locationFormat` (`inline` | `right_aligned` | `below`)
+
+## Asynchronous PDF Rendering & Caching (Phase 6)
+
+All endpoints require Bearer authentication and enforce strict user ownership (`404` for missing or cross-user resources). LaTeX compilation never executes inside FastAPI; jobs are persisted in PostgreSQL (`render_jobs`) and executed by the isolated Redis + ARQ `rendering-worker`.
+
+| Method | Path | Description |
+| :--- | :--- | :--- |
+| `POST` | `/api/renders` | Rate-limited (20/min). Creates a queued render job (`201`) or returns an idempotent / in-flight / per-user SHA-256 cached job (`200`). Supports optional `Idempotency-Key` header, `expected_revision` (`409` on mismatch), `resume_version_id`, and `force_refresh`. |
+| `GET` | `/api/renders/resume/{resume_id}/latest` | Returns `latest_job`, `last_completed_job`, `current_revision`, and `is_stale`. |
+| `GET` | `/api/renders/{job_id}` | Returns render job status (`queued`, `processing`, `completed`, `failed`, `cancelled`), progress, output metadata, `pdf_url`, `download_url`, and sanitized diagnostics. |
+| `GET` | `/api/renders/{job_id}/pdf` | Streams completed PDF inline (`Content-Disposition: inline`, `ETag`, `If-None-Match` → `304`, `Cache-Control: private, max-age=3600`, `X-Content-Type-Options: nosniff`). Returns `409` if not completed. |
+| `GET` | `/api/renders/{job_id}/download` | Downloads completed PDF as attachment with sanitized filename (`Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff`). |
+| `POST` | `/api/renders/{job_id}/cancel` | Atomically cancels eligible `queued` jobs and sends ARQ abort signal (`409` for non-queued states). |
+| `POST` | `/api/renders/{job_id}/retry` | Creates a new queued retry job linked via `source_job_id` for `failed` jobs (`422` for non-retryable `VALIDATION_ERROR` / `TEMPLATE_NOT_FOUND`). |
+
+Cache key (`input_hash`): deterministic SHA-256 over canonical sorted JSON of `schemaVersion`, `content`, `design`, `templateVersion`, `rendererVersion`, `fontBuildVersion`, `compiler`, `strictFonts`, and `maxPages`. Cache lookups are strictly scoped to `user_id` so one user can never hit another user's cached artifact.
+
+## Resume JSON Export & Import (Phase 6)
+
+| Method | Path | Description |
+| :--- | :--- | :--- |
+| `GET` | `/api/resumes/{resume_id}/export/json` | Exports `resutex.resume.export.v1` envelope (`schemaVersion`, `exportedAt`, `metadata`, `content`, `design`). Supports `?download=true` for attachment filename header. |
+| `POST` | `/api/resumes/import/json` | Validates payload size (≤ 512 KB → `413`), `exportFormat`, `schemaVersion == "1.0.0"`, `content`, `design`, and template registry; creates a new owned resume (`201`). |
+| `POST` | `/api/resumes/{resume_id}/import/json` | Validates imported JSON identically, enforces `expected_revision` OCC (`409`), creates an automatic `resume_versions` safety backup, and replaces resume content/design. |
