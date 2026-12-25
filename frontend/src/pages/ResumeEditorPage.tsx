@@ -17,6 +17,7 @@ import {
   RefreshCw,
   Save,
   ShieldCheck,
+  Sparkles,
   Trash2,
   Upload,
   XCircle,
@@ -37,6 +38,9 @@ import {
 import { Input } from '@/components/ui/input';
 import { DeleteResumeDialog } from '@/features/dashboard/DeleteResumeDialog';
 import { formatRelativeDate } from '@/features/dashboard/format';
+import type { AiSuggestion } from '@/features/ai/api';
+import { applyAiSuggestionToContent } from '@/features/ai/applySuggestion';
+import { AiAssistantPanel } from '@/features/ai/components/AiAssistantPanel';
 import { AtsAnalysisPanel } from '@/features/ats/components/AtsAnalysisPanel';
 import { ConflictResolutionDialog } from '@/features/editor/components/ConflictResolutionDialog';
 import { SectionNav } from '@/features/editor/components/SectionNav';
@@ -93,7 +97,7 @@ export function ResumeEditorWorkspace({
   );
   const [versionCount, setVersionCount] = useState(initialResume.version_count);
   const [activeSection, setActiveSection] = useState<ResumeSectionKey>('personalInfo');
-  const [editorMode, setEditorMode] = useState<'content' | 'design' | 'ats'>('content');
+  const [editorMode, setEditorMode] = useState<'content' | 'design' | 'ats' | 'ai'>('content');
   const [mobilePane, setMobilePane] = useState<'edit' | 'preview'>('edit');
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [versionsOpen, setVersionsOpen] = useState(false);
@@ -270,6 +274,28 @@ export function ResumeEditorWorkspace({
       preserveSectionConfig: true,
     });
     handleDesignChange(resetDesign);
+  };
+
+  const handleApplyAiSuggestion = (
+    suggestion: AiSuggestion,
+    finalText: string,
+  ): { ok: boolean; error: string | null } => {
+    const currentContent = methods.getValues();
+    const result = applyAiSuggestionToContent(currentContent, suggestion, finalText);
+    if (!result.nextContent) {
+      return { ok: false, error: result.error ?? 'Unable to apply suggestion.' };
+    }
+    methods.reset(result.nextContent);
+    autosave.scheduleSave(
+      {
+        title: metaRef.current.title.trim() || 'Untitled Resume',
+        status: metaRef.current.status,
+        content: result.nextContent,
+        design: metaRef.current.design,
+      },
+      true,
+    );
+    return { ok: true, error: null };
   };
 
   const handleManualSave = async () => {
@@ -568,6 +594,21 @@ export function ResumeEditorWorkspace({
                   <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
                   ATS Check
                 </Button>
+                <Button
+                  type="button"
+                  role="tab"
+                  aria-selected={editorMode === 'ai'}
+                  size="sm"
+                  variant={editorMode === 'ai' ? 'default' : 'ghost'}
+                  className="h-7 px-2.5 text-xs"
+                  onClick={() => {
+                    setEditorMode('ai');
+                    setMobilePane('edit');
+                  }}
+                >
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                  AI Assistant
+                </Button>
               </div>
               <span className="hidden sm:inline">
                 Schema v{initialResume.schema_version} · Rev {autosave.revision}
@@ -708,7 +749,7 @@ export function ResumeEditorWorkspace({
               />
             </section>
           </div>
-        ) : (
+        ) : editorMode === 'ats' ? (
           <div className="grid gap-4 lg:grid-cols-[440px_minmax(0,1fr)]">
             <section
               aria-label="ATS analysis panel"
@@ -731,6 +772,39 @@ export function ResumeEditorWorkspace({
                   setPreviewMode('pdf');
                   setMobilePane('preview');
                 }}
+              />
+            </section>
+
+            <section
+              aria-label="Resume preview panel"
+              className={cn('min-w-0 lg:block', mobilePane === 'edit' && 'hidden')}
+            >
+              <PreviewWorkspacePane
+                mode={previewMode}
+                onModeChange={setPreviewMode}
+                content={watchedContent}
+                design={design}
+                currentRevision={autosave.revision}
+                renderState={renderState}
+              />
+            </section>
+          </div>
+        ) : (
+          <div className="grid gap-4 lg:grid-cols-[480px_minmax(0,1fr)]">
+            <section
+              aria-label="AI assistant panel"
+              className={cn(
+                'min-w-0 rounded-lg border bg-card p-5 lg:block',
+                mobilePane === 'preview' && 'hidden',
+              )}
+            >
+              <AiAssistantPanel
+                resumeId={initialResume.id}
+                currentRevision={autosave.revision}
+                content={watchedContent}
+                active={editorMode === 'ai'}
+                onFlushBeforeRequest={flushPendingChanges}
+                onApplySuggestion={handleApplyAiSuggestion}
               />
             </section>
 
