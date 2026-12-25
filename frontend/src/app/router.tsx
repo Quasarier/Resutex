@@ -1,25 +1,55 @@
+import { Suspense, lazy } from 'react';
+import { Loader2 } from 'lucide-react';
 import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
 
 import { AuthBootstrap } from '@/features/auth/AuthBootstrap';
 import { GuestOnlyRoute, ProtectedRoute } from '@/features/auth/RouteGuards';
 import { WorkspaceLayout } from '@/features/dashboard/WorkspaceLayout';
-import { AccountSettingsPage } from '@/pages/AccountSettingsPage';
-import { DashboardPage } from '@/pages/DashboardPage';
 import { ForgotPasswordPage } from '@/pages/ForgotPasswordPage';
-import { FoundationPage } from '@/pages/FoundationPage';
 import { LoginPage } from '@/pages/LoginPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { RegisterPage } from '@/pages/RegisterPage';
 import { ResetPasswordPage } from '@/pages/ResetPasswordPage';
-import { ResumeEditorPage } from '@/pages/ResumeEditorPage';
-import { ResumesPage } from '@/pages/ResumesPage';
-import { TemplatesPage } from '@/pages/TemplatesPage';
+
+const DashboardPage = lazy(() =>
+  import('@/pages/DashboardPage').then((m) => ({ default: m.DashboardPage })),
+);
+const ResumesPage = lazy(() =>
+  import('@/pages/ResumesPage').then((m) => ({ default: m.ResumesPage })),
+);
+const TemplatesPage = lazy(() =>
+  import('@/pages/TemplatesPage').then((m) => ({ default: m.TemplatesPage })),
+);
+const ResumeEditorPage = lazy(() =>
+  import('@/pages/ResumeEditorPage').then((m) => ({ default: m.ResumeEditorPage })),
+);
+const AccountSettingsPage = lazy(() =>
+  import('@/pages/AccountSettingsPage').then((m) => ({ default: m.AccountSettingsPage })),
+);
+const FoundationPage = lazy(() =>
+  import('@/pages/FoundationPage').then((m) => ({ default: m.FoundationPage })),
+);
+
+function RouteLoadingFallback() {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="flex items-center gap-2 py-16 text-sm text-muted-foreground"
+    >
+      <Loader2 className="h-4 w-4 animate-spin text-primary" aria-hidden="true" />
+      Loading workspace…
+    </div>
+  );
+}
 
 function ProtectedWorkspace() {
   return (
     <ProtectedRoute>
       <WorkspaceLayout>
-        <Outlet />
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <Outlet />
+        </Suspense>
       </WorkspaceLayout>
     </ProtectedRoute>
   );

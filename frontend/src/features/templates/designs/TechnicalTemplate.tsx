@@ -4,8 +4,8 @@ import {
   getPageWidthClass,
   getSheetStyle,
   getVisibleOrderedSections,
-  renderSectionContent,
-} from '@/features/templates/primitives';
+} from '@/features/templates/primitiveHelpers';
+import { renderSectionContent } from '@/features/templates/primitives';
 import type { ResumeContent, ResumeDesign } from '@/schemas/resume';
 
 interface TemplateProps {

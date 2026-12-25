@@ -70,7 +70,7 @@ export function getCookieValue(name: string): string | null {
 
 let inFlightRefresh: Promise<boolean> | null = null;
 
-async function tryRefreshAccessToken(): Promise<boolean> {
+export async function tryRefreshAccessToken(): Promise<boolean> {
   if (inFlightRefresh) {
     return inFlightRefresh;
   }

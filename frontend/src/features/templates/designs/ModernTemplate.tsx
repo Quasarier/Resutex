@@ -1,11 +1,11 @@
 import {
-  SectionHeading,
   collectContactEntries,
   getPageWidthClass,
   getSheetStyle,
   getVisibleOrderedSections,
-  renderSectionContent,
-} from '@/features/templates/primitives';
+} from '@/features/templates/primitiveHelpers';
+import { renderSectionContent } from '@/features/templates/primitives';
+import { SectionHeading } from '@/features/templates/SectionComponents';
 import type { OrderableSectionKey } from '@/features/editor/sectionMeta';
 import type { ResumeContent, ResumeDesign } from '@/schemas/resume';
 

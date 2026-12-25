@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   AlertTriangle,
@@ -40,13 +40,9 @@ import { DeleteResumeDialog } from '@/features/dashboard/DeleteResumeDialog';
 import { formatRelativeDate } from '@/features/dashboard/format';
 import type { AiSuggestion } from '@/features/ai/api';
 import { applyAiSuggestionToContent } from '@/features/ai/applySuggestion';
-import { AiAssistantPanel } from '@/features/ai/components/AiAssistantPanel';
-import { AtsAnalysisPanel } from '@/features/ats/components/AtsAnalysisPanel';
 import { ConflictResolutionDialog } from '@/features/editor/components/ConflictResolutionDialog';
 import { SectionNav } from '@/features/editor/components/SectionNav';
-import { VersionHistoryDialog } from '@/features/editor/components/VersionHistoryDialog';
 import { exportResumeJson, triggerBlobDownload } from '@/features/preview/api';
-import { ImportJsonDialog } from '@/features/preview/components/ImportJsonDialog';
 import {
   PreviewWorkspacePane,
   type PreviewMode,
@@ -61,8 +57,53 @@ import {
 } from '@/features/editor/sectionMeta';
 import { SectionEditorPanel } from '@/features/editor/sections/SectionEditorPanel';
 import type { TemplateMetadata } from '@/features/templates/api';
-import { DesignCustomizationPanel } from '@/features/templates/components/DesignCustomizationPanel';
-import { TemplateGalleryDialog } from '@/features/templates/components/TemplateGalleryDialog';
+
+const AiAssistantPanel = lazy(() =>
+  import('@/features/ai/components/AiAssistantPanel').then((m) => ({
+    default: m.AiAssistantPanel,
+  })),
+);
+const AtsAnalysisPanel = lazy(() =>
+  import('@/features/ats/components/AtsAnalysisPanel').then((m) => ({
+    default: m.AtsAnalysisPanel,
+  })),
+);
+const DesignCustomizationPanel = lazy(() =>
+  import('@/features/templates/components/DesignCustomizationPanel').then((m) => ({
+    default: m.DesignCustomizationPanel,
+  })),
+);
+const TemplateGalleryDialog = lazy(() =>
+  import('@/features/templates/components/TemplateGalleryDialog').then((m) => ({
+    default: m.TemplateGalleryDialog,
+  })),
+);
+const ImportJsonDialog = lazy(() =>
+  import('@/features/preview/components/ImportJsonDialog').then((m) => ({
+    default: m.ImportJsonDialog,
+  })),
+);
+const VersionHistoryDialog = lazy(() =>
+  import('@/features/editor/components/VersionHistoryDialog').then((m) => ({
+    default: m.VersionHistoryDialog,
+  })),
+);
+
+function PanelLoadingFallback() {
+  return (
+    <div role="status" className="flex items-center gap-2 py-8 text-xs text-muted-foreground">
+      <Loader2 className="h-4 w-4 animate-spin text-primary" aria-hidden="true" />
+      Loading panel…
+    </div>
+  );
+}
+
+const EDITOR_MODES: ReadonlyArray<'content' | 'design' | 'ats' | 'ai'> = [
+  'content',
+  'design',
+  'ats',
+  'ai',
+];
 import {
   applyTemplateSelection,
   findTemplateMeta,
@@ -548,7 +589,21 @@ export function ResumeEditorWorkspace({
 
           <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-xs text-muted-foreground">
             <div className="flex items-center gap-3">
-              <div className="flex gap-1" role="tablist" aria-label="Editor workspace mode">
+              <div
+                className="flex gap-1"
+                role="tablist"
+                aria-label="Editor workspace mode"
+                onKeyDown={(event) => {
+                  if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+                  event.preventDefault();
+                  const currentIndex = EDITOR_MODES.indexOf(editorMode);
+                  const delta = event.key === 'ArrowRight' ? 1 : -1;
+                  const nextMode =
+                    EDITOR_MODES[(currentIndex + delta + EDITOR_MODES.length) % EDITOR_MODES.length]!;
+                  setEditorMode(nextMode);
+                  setMobilePane('edit');
+                }}
+              >
                 <Button
                   type="button"
                   role="tab"
@@ -727,12 +782,14 @@ export function ResumeEditorWorkspace({
                 mobilePane === 'preview' && 'hidden',
               )}
             >
-              <DesignCustomizationPanel
-                design={design}
-                onChange={handleDesignChange}
-                onOpenGallery={() => setGalleryOpen(true)}
-                onResetDefaults={handleResetDesignDefaults}
-              />
+              <Suspense fallback={<PanelLoadingFallback />}>
+                <DesignCustomizationPanel
+                  design={design}
+                  onChange={handleDesignChange}
+                  onOpenGallery={() => setGalleryOpen(true)}
+                  onResetDefaults={handleResetDesignDefaults}
+                />
+              </Suspense>
             </section>
 
             <section
@@ -758,21 +815,23 @@ export function ResumeEditorWorkspace({
                 mobilePane === 'preview' && 'hidden',
               )}
             >
-              <AtsAnalysisPanel
-                resumeId={initialResume.id}
-                currentRevision={autosave.revision}
-                active={editorMode === 'ats'}
-                onFlushBeforeAnalyze={flushPendingChanges}
-                onNavigateSection={(section) => {
-                  setActiveSection(section);
-                  setEditorMode('content');
-                  setMobilePane('edit');
-                }}
-                onOpenPdfPreview={() => {
-                  setPreviewMode('pdf');
-                  setMobilePane('preview');
-                }}
-              />
+              <Suspense fallback={<PanelLoadingFallback />}>
+                <AtsAnalysisPanel
+                  resumeId={initialResume.id}
+                  currentRevision={autosave.revision}
+                  active={editorMode === 'ats'}
+                  onFlushBeforeAnalyze={flushPendingChanges}
+                  onNavigateSection={(section) => {
+                    setActiveSection(section);
+                    setEditorMode('content');
+                    setMobilePane('edit');
+                  }}
+                  onOpenPdfPreview={() => {
+                    setPreviewMode('pdf');
+                    setMobilePane('preview');
+                  }}
+                />
+              </Suspense>
             </section>
 
             <section
@@ -798,14 +857,16 @@ export function ResumeEditorWorkspace({
                 mobilePane === 'preview' && 'hidden',
               )}
             >
-              <AiAssistantPanel
-                resumeId={initialResume.id}
-                currentRevision={autosave.revision}
-                content={watchedContent}
-                active={editorMode === 'ai'}
-                onFlushBeforeRequest={flushPendingChanges}
-                onApplySuggestion={handleApplyAiSuggestion}
-              />
+              <Suspense fallback={<PanelLoadingFallback />}>
+                <AiAssistantPanel
+                  resumeId={initialResume.id}
+                  currentRevision={autosave.revision}
+                  content={watchedContent}
+                  active={editorMode === 'ai'}
+                  onFlushBeforeRequest={flushPendingChanges}
+                  onApplySuggestion={handleApplyAiSuggestion}
+                />
+              </Suspense>
             </section>
 
             <section
@@ -824,22 +885,30 @@ export function ResumeEditorWorkspace({
           </div>
         )}
 
-        <ImportJsonDialog
-          open={importOpen}
-          onOpenChange={setImportOpen}
-          currentResumeId={initialResume.id}
-          currentRevision={autosave.revision}
-          onImportedReplace={(detail) => applyServerSnapshot(detail)}
-          onImportedNew={(detail) => navigate(`/resumes/${detail.id}`)}
-        />
+        {importOpen && (
+          <Suspense fallback={null}>
+            <ImportJsonDialog
+              open={importOpen}
+              onOpenChange={setImportOpen}
+              currentResumeId={initialResume.id}
+              currentRevision={autosave.revision}
+              onImportedReplace={(detail) => applyServerSnapshot(detail)}
+              onImportedNew={(detail) => navigate(`/resumes/${detail.id}`)}
+            />
+          </Suspense>
+        )}
 
-        <TemplateGalleryDialog
-          open={galleryOpen}
-          onOpenChange={setGalleryOpen}
-          currentDesign={design}
-          content={watchedContent}
-          onSelectTemplate={handleSelectTemplate}
-        />
+        {galleryOpen && (
+          <Suspense fallback={null}>
+            <TemplateGalleryDialog
+              open={galleryOpen}
+              onOpenChange={setGalleryOpen}
+              currentDesign={design}
+              content={watchedContent}
+              onSelectTemplate={handleSelectTemplate}
+            />
+          </Suspense>
+        )}
 
         <ConflictResolutionDialog
           conflict={autosave.conflictInfo}
@@ -848,16 +917,20 @@ export function ResumeEditorWorkspace({
           onKeepMyEdits={() => void handleKeepMyEdits()}
         />
 
-        <VersionHistoryDialog
-          resumeId={initialResume.id}
-          currentRevision={autosave.revision}
-          open={versionsOpen}
-          onOpenChange={setVersionsOpen}
-          flushPendingChanges={flushPendingChanges}
-          onRestored={(detail) => {
-            applyServerSnapshot(detail);
-          }}
-        />
+        {versionsOpen && (
+          <Suspense fallback={null}>
+            <VersionHistoryDialog
+              resumeId={initialResume.id}
+              currentRevision={autosave.revision}
+              open={versionsOpen}
+              onOpenChange={setVersionsOpen}
+              flushPendingChanges={flushPendingChanges}
+              onRestored={(detail) => {
+                applyServerSnapshot(detail);
+              }}
+            />
+          </Suspense>
+        )}
 
         <DeleteResumeDialog
           resume={deleteOpen ? initialResume : null}

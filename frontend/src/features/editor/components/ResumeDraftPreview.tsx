@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { ZoomIn, ZoomOut } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { TemplateRenderer } from '@/features/templates/designs/TemplateRenderer';
 import { findTemplateMeta, normalizeFullDesign } from '@/features/templates/designTokens';
-import { hasAnyVisibleContent } from '@/features/templates/primitives';
+import { hasAnyVisibleContent } from '@/features/templates/primitiveHelpers';
 import type { ResumeContent, ResumeDesign } from '@/schemas/resume';
 
 interface ResumeDraftPreviewProps {
@@ -13,7 +13,10 @@ interface ResumeDraftPreviewProps {
   design: ResumeDesign;
 }
 
-export function ResumeDraftPreview({ content, design }: ResumeDraftPreviewProps) {
+export const ResumeDraftPreview = memo(function ResumeDraftPreview({
+  content,
+  design,
+}: ResumeDraftPreviewProps) {
   const [zoom, setZoom] = useState(100);
   const normalizedDesign = normalizeFullDesign(design);
   const templateMeta = findTemplateMeta(normalizedDesign.templateId);
@@ -78,4 +81,4 @@ export function ResumeDraftPreview({ content, design }: ResumeDraftPreviewProps)
       </div>
     </div>
   );
-}
+});

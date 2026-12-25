@@ -19,7 +19,7 @@ import {
   applyTemplateSelection,
 } from '@/features/templates/designTokens';
 import { useTemplateRegistry } from '@/features/templates/hooks';
-import { hasAnyVisibleContent } from '@/features/templates/primitives';
+import { hasAnyVisibleContent } from '@/features/templates/primitiveHelpers';
 import type { ResumeContent, ResumeDesign, TemplateId } from '@/schemas/resume';
 
 interface TemplateGalleryDialogProps {

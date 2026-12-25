@@ -1,8 +1,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { Loader2 } from 'lucide-react';
 
-import { refreshAuthSession } from '@/features/auth/api';
-import { getCookieValue } from '@/lib/api';
+import { getCookieValue, tryRefreshAccessToken } from '@/lib/api';
 import { useAuthStore } from '@/stores/authStore';
 
 interface AuthBootstrapProps {
@@ -11,7 +10,6 @@ interface AuthBootstrapProps {
 
 export function AuthBootstrap({ children }: AuthBootstrapProps) {
   const isInitialized = useAuthStore((state) => state.isInitialized);
-  const setSession = useAuthStore((state) => state.setSession);
   const clearSession = useAuthStore((state) => state.clearSession);
 
   useEffect(() => {
@@ -25,23 +23,10 @@ export function AuthBootstrap({ children }: AuthBootstrapProps) {
       return;
     }
 
-    let cancelled = false;
-    void refreshAuthSession()
-      .then((session) => {
-        if (!cancelled) {
-          setSession(session.access_token, session.user);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          clearSession();
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [isInitialized, setSession, clearSession]);
+    // Use the shared single-flight refresh helper so React.StrictMode double-mounts
+    // cannot send the same rotating refresh token twice and trigger reuse revocation.
+    void tryRefreshAccessToken();
+  }, [isInitialized, clearSession]);
 
   if (!isInitialized) {
     return (
