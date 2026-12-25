@@ -9,6 +9,7 @@
 2. `0002_auth_and_resumes` — Creates `users`, `refresh_tokens`, `password_reset_tokens`, `resumes`, and `resume_versions`.
 3. `0003_render_jobs` — Creates `render_jobs` for durable async Redis/ARQ rendering, caching, and artifact metadata.
 4. `0004_ats_analyses` — Creates `ats_analyses` for read-only ATS analysis report snapshots linked to specific resume revisions.
+5. `0005_ai_usage_logs` — Creates `ai_usage_logs` for privacy-preserving AI usage metadata and 24-hour quota tracking.
 
 ## Schema Overview (Phase 2)
 
@@ -101,6 +102,20 @@
 - `report` (`JSONB`, full dimensions, findings, JD comparison, PDF summary, methodology)
 - `created_at` (`TIMESTAMPTZ`)
 - Index: `ix_ats_analyses_user_resume_created (user_id, resume_id, created_at)`
+
+### `ai_usage_logs` (Phase 8)
+- `id` (`UUID`, PK)
+- `user_id` (`UUID`, FK → `users.id` `ON DELETE CASCADE`, indexed)
+- `resume_id` (`UUID`, FK → `resumes.id` `ON DELETE SET NULL`, nullable, indexed)
+- `endpoint` (`VARCHAR(64)` — e.g. `writing`, `tailor`)
+- `target_section` (`VARCHAR(32)`, nullable)
+- `provider` (`VARCHAR(64)`), `model` (`VARCHAR(120)`)
+- `status` (`VARCHAR(32)`, check `IN ('succeeded', 'provider_error', 'timeout', 'rate_limited', 'invalid_output', 'quota_exceeded', 'unconfigured')`)
+- `prompt_tokens`, `completion_tokens`, `total_tokens`, `latency_ms` (`INTEGER`, nullable)
+- `error_code` (`VARCHAR(64)`, nullable)
+- `created_at` (`TIMESTAMPTZ`)
+- Indexes: `ix_ai_usage_logs_user_created (user_id, created_at)`, `ix_ai_usage_logs_resume_created (resume_id, created_at)`
+- Privacy invariant: **no raw resume content, job-description text, prompts, or PII stored.**
 
 ## Common Migration Commands
 

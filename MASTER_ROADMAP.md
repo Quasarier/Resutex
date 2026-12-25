@@ -365,38 +365,38 @@ Do **not** begin authentication, dashboard UI, or resume editing forms in Phase 
 
 ### PHASE 8 — AI Resume Assistant
 
-**Status:** `Not Started`  
+**Status:** `Completed`  
 **Objective:** Add a provider-independent, user-controlled, hallucination-resistant AI writing and job-matching assistant operating on structured resume data.  
 **Prerequisites:** Phase 3 and Phase 7 `Completed`.
 
 #### Tasks
-- [ ] **8.1 Provider-Independent LLM Service**
+- [x] **8.1 Provider-Independent LLM Service**
   - Implement OpenAI-compatible HTTP adapter (`AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL`, timeouts, retry policy) strictly server-side.
   - Never expose provider credentials to the frontend bundle or API responses.
   - Graceful degraded mode when unconfigured or unavailable (editor remains 100% functional).
-- [ ] **8.2 Writing Assistant Endpoints**
+- [x] **8.2 Writing Assistant Endpoints**
   - Structured field improvements: professional summary, work/internship bullets, project descriptions, grammar/clarity, action verb recommendations, conciseness.
   - Return structured JSON payloads (original text, proposed text, rationale, optional clarifying questions for missing metrics/facts).
-- [ ] **8.3 Job Description Matching Assistant**
-  - Compare pasted JD with structured resume JSON.
+- [x] **8.3 Job Description Matching Assistant**
+  - Compare pasted JD with structured resume JSON (reusing Phase 7 deterministic ATS engine).
   - Output skill overlap, relevant experience alignment, missing keywords, prioritized tailoring suggestions, and requirements **not evidenced** in the resume.
-- [ ] **8.4 Anti-Hallucination Guardrails**
+- [x] **8.4 Anti-Hallucination Guardrails**
   - Strict system prompts forbidding fabrication of employers, titles, dates, degrees, certifications, skills, or metrics.
   - When quantified impact is absent, prompt the user with a clarifying question/placeholder request instead of inventing numbers.
   - Add automated prompt-injection and hallucination regression tests.
-- [ ] **8.5 Controlled Editing UI**
+- [x] **8.5 Controlled Editing UI**
   - Display suggestions in a dedicated side panel/drawer with inline diff view (original vs proposed).
   - Per-suggestion controls: **Accept**, **Edit & Accept**, **Reject**. Zero silent auto-application.
-- [ ] **8.6 Usage Management & Privacy**
+- [x] **8.6 Usage Management & Privacy**
   - Add `ai_usage_logs` table (user_id, endpoint, model, token counts, latency, status — **no raw resume content or PII logged**).
   - Per-user rate limiting and configurable usage quotas.
 
 #### Acceptance Criteria
-- [ ] Writing suggestions and JD matching operate on structured resume fields.
-- [ ] Users explicitly review, edit, accept, or reject every change.
-- [ ] Tests confirm prompts/UI do not fabricate unsupported claims or metrics.
-- [ ] API keys remain strictly server-side.
-- [ ] Disabling or breaking the LLM provider does not disrupt editing, preview, or export.
+- [x] Writing suggestions and JD matching operate on structured resume fields.
+- [x] Users explicitly review, edit, accept, or reject every change.
+- [x] Tests confirm prompts/UI do not fabricate unsupported claims or metrics (authoritative DB original lookup + factual-preservation checks flagging unverified numbers/skills).
+- [x] API keys remain strictly server-side.
+- [x] Disabling or breaking the LLM provider does not disrupt editing, preview, or export.
 
 ---
 
@@ -799,3 +799,49 @@ The following capabilities appear in **Part 1.2 (Product Objectives)** or **Part
 
 **5. Next Phase Readiness**
 - **Ready for Phase 8 — AI Resume Assistant** after user review and manual Git commit. No Phase 8 code has been started.
+
+---
+
+### PHASE COMPLETION REPORT — PHASE 8
+
+- **Phase Number:** 8
+- **Phase Name:** AI Resume Assistant
+- **Implementation Status:** Completed
+
+**1. Completed Work**
+- **Backend-Only Provider Abstraction (`backend/app/services/ai/provider.py`):** OpenAI-compatible async HTTP adapter using `httpx` (moved to runtime dependencies in `backend/pyproject.toml` and rebuilt into the Docker image). Configurable via `AI_ENABLED`, `AI_PROVIDER`, `AI_BASE_URL`, `AI_API_KEY` (`SecretStr`), `AI_MODEL`, `AI_TEMPERATURE`, `AI_TIMEOUT_SECONDS`, `AI_MAX_OUTPUT_TOKENS`, `AI_MAX_RETRIES`, `AI_RATE_LIMIT_PER_MINUTE`, and `AI_DAILY_USER_QUOTA`. Handles unconfigured (`503`), timeouts (`504`), rate limits (`429`), upstream failures (`502`), malformed/oversized responses (`256 KB` cap), and transient retries with strictly sanitized errors.
+- **Safety, Privacy & Anti-Hallucination Guardrails (`guardrails.py`, `prompts.py`):**
+  - PII minimization strips `personalInfo` before building LLM context.
+  - Untrusted-input sanitization + XML-like delimiters (`<untrusted_resume_data>`, `<untrusted_job_description>`, `<untrusted_user_context>`) + prompt-injection signal detection.
+  - Strict `extra="forbid"` Pydantic output validation and authoritative PostgreSQL `original_text` lookup (drops hallucinated `entry_id`/`highlight_index` targets).
+  - Factual-preservation verifier flags newly introduced numeric metrics and canonical technical skills absent from the saved resume corpus (`unverified_additions`, `factual_warning`).
+- **AI Orchestration, Usage Tracking & API (`ai_usage_log.py`, `0005_ai_usage_logs`, `ai_service.py`, `routes/ai.py`):**
+  - `GET /api/ai/status` (safe status + 24h quota, zero secrets), `POST /api/resumes/{resume_id}/ai/writing`, and `POST /api/resumes/{resume_id}/ai/tailor` (reuses Phase 7 `compare_job_description`).
+  - Strictly read-only on `resumes` and `resume_versions`. Logs metadata only in `ai_usage_logs` (zero raw resume content, JD text, prompts, or PII).
+  - Enforces auth (`401`), ownership (`404`), optional `expected_revision` (`409`), per-user sliding-window rate limit (`429`), and 24-hour DB quota (`429`).
+- **Frontend Controlled Editing UI (`features/ai/`, `ResumeEditorPage.tsx`):**
+  - Lazy `AI Assistant` tab fetching `/api/ai/status` only when opened, showing graceful degraded banner when unconfigured.
+  - Writing Assist and JD Tailoring sub-tabs with side-by-side **Original vs. Proposed** diff cards, rationale, amber factual warnings, **Accept**, **Edit & Accept** (inline editor), **Reject**, clarifying questions, and Phase 7 deterministic overlap badges + `requirements_not_evidenced`.
+  - Approved edits validate via `editorContentSchema` and flow through existing RHF state, autosave, optimistic concurrency (`expected_revision`), and version history.
+- **Documentation:** Added `docs/AI_ASSISTANT.md`; updated `docs/API.md`, `docs/DATABASE.md`, `docs/README.md`, `.env.example`, and `docker-compose.yml`.
+
+**2. Database Changes**
+- Added `backend/app/db/models/ai_usage_log.py` and reversible Alembic migration `0005_ai_usage_logs` (`revises: 0004_ats_analyses`).
+- Verified round-trip against PostgreSQL 17 (`localhost:5434`): `upgrade head` → `downgrade 0004_ats_analyses` → `upgrade head` → `alembic check` (`No new upgrade operations detected.`).
+
+**3. Testing**
+- Backend static: `uv run --no-sync ruff check .` (`All checks passed!`), `ruff format --check .` (`77 files already formatted`), `mypy app` (`Success: no issues found in 56 source files`).
+- Backend live Postgres pytest (`RUN_DB_TESTS=1`): **`52 passed in 16.61s`** (0 failed, 0 skipped), including `test_ai_guardrails.py` (3 suites) and `test_ai_api.py` (auth, degraded `503`, writing/tailor, Phase 7 reuse, hallucinated-target drop, factual warning, read-only invariant, `409` OCC, IDOR `404`, `ai_usage_logs` privacy, daily quota `429`).
+- Rendering regression: `ruff check .` (`All checks passed!`), `mypy resutex_render` (15 source files clean), `pytest -q` (`73 passed, 22 skipped`).
+- Frontend checks: `npm run typecheck` (`tsc -b --noEmit`, exit `0`), `npm run lint` (`0 errors, 8 warnings` — pre-existing `primitives.tsx`), `npm run test:run` (**`12 passed files, 45 passed tests`**), `npm run build` (exit `0`, `PdfPreviewViewer` `509.33 kB` lazy-loaded, `index` `836.45 kB`).
+- Docker backend build & degraded-mode Compose smoke test: `resutex-backend` built with runtime `httpx==0.29.0`; `GET /api/health` (`200`), `GET /api/ai/status` (`200`, `configured: false`, zero secrets), `POST /api/resumes/{id}/ai/writing` (`503`, `ai_unconfigured`), resume CRUD (`200`/`204`), clean `docker compose down`.
+- External live LLM smoke test: **skipped** (`HOST_AI_API_KEY_SET=False`; no provider credentials configured in environment).
+
+**4. Known Limitations & Security Notes**
+- Prompt-injection regex detection is defense-in-depth; untrusted-data delimiters and mandatory human review remain the primary boundaries.
+- Factual-preservation checks catch newly added numeric tokens and canonical skills, not subtle semantic exaggerations (user verification remains required).
+- Per-user per-minute rate limiting remains in-memory (Redis-backed distributed rate limiting queued for Phase 9).
+- Existing deferred Phase 9 items remain unchanged: 8 ESLint `react-refresh/only-export-components` warnings in `primitives.tsx`, Vite chunk-size warnings, benign Vitest `act(...)` stderr warnings, and 9 transitive dev-toolchain `npm audit` advisories.
+
+**5. Next Phase Readiness**
+- **Ready for Phase 9 — Testing, Security and Performance Optimization** after user review and manual Git commit. No Phase 9 code has been started.

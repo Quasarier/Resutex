@@ -114,3 +114,13 @@ All ATS endpoints require authentication, enforce strict resume ownership (retur
 | `GET` | `/api/resumes/{resume_id}/ats/latest` | Returns the most recent persisted ATS report for the resume along with `current_revision` and `is_stale`. |
 | `GET` | `/api/resumes/{resume_id}/ats/history` | Returns paginated summary metadata for past ATS analyses (`limit` 1..50, default 20). |
 | `GET` | `/api/resumes/{resume_id}/ats/{analysis_id}` | Returns full details for a single persisted ATS analysis report owned by the caller. |
+
+## AI Resume Assistant Endpoints (Phase 8)
+
+All AI endpoints require authentication, enforce strict resume ownership (`404` on missing/cross-user records), never expose `AI_API_KEY` or provider internals, and are **read-only** with respect to `resumes` and `resume_versions`.
+
+| Method | Path | Description |
+| --- | --- | --- |
+| `GET` | `/api/ai/status` | Returns safe configuration state (`enabled`, `configured`, `provider`, `model`), user 24-hour quota snapshot, and disclaimer. Zero secrets exposed. |
+| `POST` | `/api/resumes/{resume_id}/ai/writing` | Generates structured, PII-minimized writing suggestions (`summary`, `workExperience`, `internships`, `projects`, `skills`) with factual-preservation warnings and clarifying questions. Enforces `expected_revision` (`409`), rate limits & daily quota (`429`), and graceful degraded mode (`503`). |
+| `POST` | `/api/resumes/{resume_id}/ai/tailor` | Reuses Phase 7 deterministic ATS JD comparison and returns grounded tailoring suggestions, clarifying questions, and `requirements_not_evidenced`. |
