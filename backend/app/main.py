@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.routes.ats import router as ats_router
 from app.api.routes.auth import router as auth_router
 from app.api.routes.health import router as health_router
 from app.api.routes.renders import router as renders_router
@@ -82,6 +83,7 @@ def create_app() -> FastAPI:
     application.include_router(resumes_router, prefix="/api")
     application.include_router(templates_router, prefix="/api")
     application.include_router(renders_router, prefix="/api")
+    application.include_router(ats_router, prefix="/api")
 
     return application
 
