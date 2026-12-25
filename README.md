@@ -1,17 +1,27 @@
 # Resutex
 
-**Resutex** is a full-stack resume-building platform combining a modern React + TypeScript editor with a structured JSON data model and a security-isolated LaTeX (XeLaTeX) PDF rendering engine.
+**Resutex** is a full-stack, production-grade career-document platform pairing a modern React + TypeScript editor with a canonical JSON data model (`resume.v1`), a security-isolated XeLaTeX PDF rendering engine, deterministic ATS analysis, and an optional anti-hallucination AI resume assistant.
 
-> **Current Status:** Phase 1 — Foundation and Architecture. See [MASTER_ROADMAP.md](./MASTER_ROADMAP.md) for implementation progress and [ARCHITECTURE.md](./ARCHITECTURE.md) for system design.
+> **Status:** All 10 planned phases implemented and verified locally (including full production-mode Docker Compose stack). Cloud deployment manifests (`render.yaml`, `frontend/vercel.json`, `docker-compose.prod.yml`, `.env.production.example`) are ready for operator provisioning — see [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md).
+
+## Key Capabilities
+
+- **Authentication & Dashboard:** Argon2id hashing, short-lived JWT access tokens, rotating HttpOnly refresh tokens with reuse detection, CSRF protection, password reset foundation, and live-data resume dashboard.
+- **Structured Resume Editor:** All 12 canonical `resume.v1` sections, React Hook Form + Zod validation, drag-and-drop entry and section reordering (`@dnd-kit`), debounced autosave, optimistic concurrency (`HTTP 409` conflict recovery), and version history/restore.
+- **Template & Design System:** Six genuinely distinct layouts (`Classic`, `Academic`, `Modern`, `Minimal`, `Technical`, `Compact`), curated typography, margins, spacing, colors, date/location formats, section visibility/order, and instant template switching without content loss.
+- **Isolated XeLaTeX Rendering & Live Preview:** Standalone Python 3.12 + XeLaTeX + Jinja2 worker with six offline fonts, strict escaping, `-no-shell-escape`, restricted `texmf.cnf`, Redis + ARQ async queue, SHA-256 caching, PDF.js dual-layer viewer (`Draft Preview` vs. `Compiled PDF`), PDF export, and schema-validated JSON import/export.
+- **Deterministic ATS Analysis:** Read-only structural, content-quality, job-description keyword comparison, and compiled PDF inspection (`pypdf`, `pdfplumber`, `pypdfium2` — zero AGPLv3 `PyMuPDF`).
+- **Optional AI Resume Assistant:** Backend-only OpenAI-compatible adapter with PII minimization, untrusted-input delimiters, strict JSON validation, factual-preservation warnings, human-controlled accept/edit/reject UI, and graceful degraded mode when unconfigured.
+- **Production Readiness:** Redis Lua distributed rate limiting, HTTP security headers, body size limits, `/api/health` & `/api/ready`, private S3/R2 artifact storage (`S3ArtifactStorage`), orphaned-artifact cleanup CLI, and production Docker/Render/Vercel configs.
 
 ## Architecture Overview
 
-- **`frontend/`** — React 19, TypeScript (strict), Vite, Tailwind CSS, `shadcn/ui`, React Router, Zustand, TanStack Query, React Hook Form, Zod.
-- **`backend/`** — Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2.0 Async, Alembic, PostgreSQL (`asyncpg`).
-- **`shared/`** — Framework-agnostic canonical JSON Resume Schema (`resume.v1.schema.json`) and cross-language parity fixtures.
-- **`rendering/`** — Independent XeLaTeX PDF rendering engine (Phase 5).
-- **`infrastructure/`** — Dockerfiles and runtime configs.
-- **`docs/`** — Technical documentation index.
+- **`frontend/`** — React 19, TypeScript (strict), Vite 6, Tailwind CSS, `shadcn/ui`, React Router, Zustand, TanStack Query, React Hook Form, Zod, `@dnd-kit`, `pdfjs-dist`, Playwright.
+- **`backend/`** — Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2.0 Async, Alembic, PostgreSQL 17 (`asyncpg`), Redis + ARQ, `boto3`.
+- **`rendering/`** — Independent XeLaTeX PDF rendering package & isolated ARQ worker (`resutex_render`).
+- **`shared/`** — Canonical JSON Resume Schema (`resume.v1.schema.json`), template registry (`registry.json`), and cross-language parity fixtures.
+- **`infrastructure/`** — Dev & prod Dockerfiles, Nginx SPA/proxy config, and restricted `texmf.cnf`.
+- **`docs/`** — Complete technical documentation suite.
 
 ## Prerequisites
 
@@ -19,7 +29,7 @@
 - **Python** 3.12+ and **uv**
 - **Docker Desktop** with Docker Compose
 
-## Quick Start (Docker Compose)
+## Quick Start — Local Development (`docker-compose.yml`)
 
 ```powershell
 Copy-Item .env.example .env
@@ -27,40 +37,24 @@ docker compose up -d --build
 ```
 
 Services:
-- Frontend: `http://localhost:5173`
+- Frontend (Vite): `http://localhost:5173`
 - Backend API Health: `http://localhost:8000/api/health`
+- Backend Readiness: `http://localhost:8000/api/ready`
 - Backend Schema Contract: `http://localhost:8000/api/schema/v1`
-- PostgreSQL (host): `localhost:5434` (mapped to container port `5432` to avoid conflicts with local PostgreSQL on `5432` and other Docker Postgres containers on `5433`)
+- PostgreSQL (host): `localhost:5434` · Redis (host): `localhost:6380`
 
-## Local Development (Without Running App Containers)
-
-Start PostgreSQL only:
+## Quick Start — Local Production-Mode Stack (`docker-compose.prod.yml`)
 
 ```powershell
-docker compose up -d postgres
+docker compose -f docker-compose.prod.yml up -d --build
+curl.exe -s http://127.0.0.1:8080/api/ready
 ```
 
-Backend:
-
-```powershell
-cd backend
-uv sync
-uv run alembic upgrade head
-uv run uvicorn app.main:app --reload --port 8000
-```
-
-Frontend:
-
-```powershell
-cd frontend
-npm install
-npm run dev
-```
+Serves the built Nginx SPA + `/api/*` reverse proxy on `http://127.0.0.1:8080` with `rendering-worker` strictly isolated on `resutex-internal` (zero host ports).
 
 ## Verification Commands
 
 Backend:
-
 ```powershell
 cd backend
 uv run ruff check .
@@ -69,8 +63,16 @@ uv run mypy app
 uv run pytest -v
 ```
 
-Frontend:
+Rendering:
+```powershell
+cd rendering
+uv run ruff check .
+uv run ruff format --check .
+uv run mypy resutex_render
+uv run pytest -q
+```
 
+Frontend:
 ```powershell
 cd frontend
 npm run typecheck
@@ -81,6 +83,13 @@ npm run build
 
 ## Documentation
 
-- [ARCHITECTURE.md](./ARCHITECTURE.md) — System architecture, boundaries, and approved decisions
-- [MASTER_ROADMAP.md](./MASTER_ROADMAP.md) — Ten-phase implementation plan and progress log
-- [docs/README.md](./docs/README.md) — Technical documentation index
+- [ARCHITECTURE.md](./ARCHITECTURE.md) — System architecture, component boundaries, and finalized design decisions
+- [MASTER_ROADMAP.md](./MASTER_ROADMAP.md) — Ten-phase roadmap and verified completion reports
+- [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md) — Hosting comparison, costs, Render/Vercel/R2 runbook, and local prod stack
+- [docs/OPERATIONS.md](./docs/OPERATIONS.md) — Health/readiness probes, migrations, backup/restore, cleanup, and recovery
+- [docs/SECURITY.md](./docs/SECURITY.md) — Security model, Phase 9/10 audits, and release risk decisions
+- [docs/API.md](./docs/API.md) — REST API contract & authentication flows
+- [docs/DATABASE.md](./docs/DATABASE.md) — PostgreSQL schema, indexes, and Alembic migrations
+- [docs/RENDERING_ENGINE.md](./docs/RENDERING_ENGINE.md) — XeLaTeX pipeline, sandboxing, font licenses, and Tectonic evaluation
+- [docs/ATS_ANALYSIS.md](./docs/ATS_ANALYSIS.md) — Deterministic ATS engine and limitations
+- [docs/AI_ASSISTANT.md](./docs/AI_ASSISTANT.md) — AI assistant architecture, guardrails, and privacy model

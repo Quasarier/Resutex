@@ -2,7 +2,7 @@
 
 **Document Type:** Authoritative Implementation Progress Tracker  
 **Project:** Resutex — Full-Stack Resume Builder with LaTeX PDF Generation  
-**Current Status:** Phase 6 Completed — Ready for Review & Phase 7
+**Current Status:** Phase 10 Implemented & Locally Verified — Ready for User Review & Operator Cloud Deployment
 **Target Timeline:** 6–8 weeks (subject to scope confirmation; see §5)  
 **Source of Truth:**
 - Requirements: [MASTER_AI_AGENT_PROMPTS.md](./MASTER_AI_AGENT_PROMPTS.md)
@@ -36,10 +36,10 @@
 | **4** | Template and Design System | `Completed` | Phase 3 | Template registry, 6 distinct templates, design-token customization, Template Gallery, metadata API | All 6 templates switch cleanly without losing content |
 | **5** | LaTeX Document Rendering Engine | `Completed` | Phase 1, Phase 4 | Isolated `rendering/` engine, XeLaTeX (offline TeX Live) + Tectonic eval, 6 `.tex` templates, escaper, PDF validator | All 6 compile safely with Unicode, escaping & sandbox limits |
 | **6** | Live Preview and Export System | `Completed` | Phase 3, Phase 4, Phase 5 | Dual preview (React draft + PDF.js authoritative), async render API + Redis/ARQ + cache, PDF/JSON export & import | Instant draft + accurate async PDF preview & downloads |
-| **7** | ATS Analysis and Resume Validation | `Not Started` | Phase 5, Phase 6 | PDF text/layout extraction, structural/formatting checks, deterministic JD keyword overlap, Analysis Dashboard | Accurate read-only findings; no guaranteed score claims |
-| **8** | AI Resume Assistant | `Not Started` | Phase 3, Phase 7 | Provider-agnostic LLM proxy, writing/JD assistant, diff accept/reject/edit UI, anti-hallucination guardrails | User-controlled edits, keys private, graceful degradation |
-| **9** | Testing, Security and Optimization | `Not Started` | Phases 1–8 | Vitest/RTL, Pytest, Playwright E2E, PDF regression corpus, security audit, performance tuning | All critical suites pass, no critical vulnerabilities |
-| **10** | Deployment and Production Release | `Not Started` | Phase 9 | Prod configs (Vercel/Render/PG/Redis/Worker/S3), backups, monitoring, synthetic demo mode, full docs | Public prod deploy passes live E2E & health checks |
+| **7** | ATS Analysis and Resume Validation | `Completed` | Phase 5, Phase 6 | PDF text/layout extraction, structural/formatting checks, deterministic JD keyword overlap, Analysis Dashboard | Accurate read-only findings; no guaranteed score claims |
+| **8** | AI Resume Assistant | `Completed` | Phase 3, Phase 7 | Provider-agnostic LLM proxy, writing/JD assistant, diff accept/reject/edit UI, anti-hallucination guardrails | User-controlled edits, keys private, graceful degradation |
+| **9** | Testing, Security and Optimization | `Completed` | Phases 1–8 | Vitest/RTL, Pytest, Playwright E2E, PDF regression corpus, security audit, performance tuning | All critical suites pass, no critical vulnerabilities |
+| **10** | Deployment and Production Release | `In Review` | Phase 9 | Prod configs (Vercel/Render/PG/Redis/Worker/S3), backups, monitoring, full docs, local prod acceptance | Local prod stack 14/14 verified; live cloud provisioning awaits operator credentials |
 
 ---
 
@@ -434,41 +434,40 @@ Do **not** begin authentication, dashboard UI, or resume editing forms in Phase 
 
 ### PHASE 10 — Deployment and Production Release
 
-**Status:** `Not Started`  
+**Status:** `In Review` (local production-mode stack verified; live cloud provisioning awaits operator accounts/credentials)  
 **Objective:** Deploy Resutex to production infrastructure with verified security, persistence, monitoring, backups, and complete documentation.  
 **Prerequisites:** Phase 9 `Completed`.
 
 #### Tasks
-- [ ] **10.1 Infrastructure & Provider Verification**
-  - Verify current provider limits/pricing before provisioning (specifically confirming persistent background worker support — **do not** assume free tiers keep workers alive).
-  - Target initial topology:
-    - Frontend: Vercel (finalize same-origin `/api/*` rewrite proxy vs custom shared-domain cookie topology here)
-    - Backend API: Render (Docker/Python)
-    - PostgreSQL: Managed PostgreSQL (TLS enforced)
-    - Redis: Managed Redis (TLS enforced)
-    - Rendering Worker: Persistent Docker container (isolated TeX Live image)
-    - File Storage: S3-compatible bucket (e.g., Cloudflare R2 / AWS S3) with private ACL & lifecycle cleanup
-- [ ] **10.2 Environment Separation & Secrets**
-  - Distinct configs for `development`, `testing`, and `production`.
-  - All secrets injected via platform secret stores; zero secrets in repo.
-- [ ] **10.3 Production Database Operations**
-  - Run Alembic migrations safely as a release step.
-  - Document and test automated backup schedule and restore procedure.
-- [ ] **10.4 Observability & Health Checks**
-  - Configure structured production logging, error tracking (e.g., Sentry or equivalent), rendering job latency/failure metrics, queue depth alerts, and `/health` + `/ready` probes.
+- [x] **10.1 Infrastructure & Provider Verification**
+  - Verified current Dec 2026 pricing/limits (confirming no free background workers on Render and 30-day expiry on free Postgres):
+    - Frontend: **Vercel** (finalized on same-origin `/api/*` rewrite proxy for first-party cookies; Hobby `$0` non-commercial / Pro `$20/seat/mo` commercial)
+    - Backend API: **Render** Docker Web Service Starter (`$7/mo`, `preDeployCommand: alembic upgrade head`, `/api/ready`)
+    - PostgreSQL: **Render Managed Postgres 17** `basic-256mb` (`$6/mo` + `$0.30/GB`, TLS enforced)
+    - Redis: **Render Key Value** `starter` (`$10/mo`, 256 MB, TLS `rediss://`)
+    - Rendering Worker: **Render Background Worker** Standard (`$25/mo`, 2 GB RAM, 1 CPU, isolated TeX Live image, zero public ports)
+    - File Storage: **Cloudflare R2** (`$0` free tier `10 GB-mo`, zero egress fees, private `ACL="private"`) via `S3ArtifactStorage`
+- [x] **10.2 Environment Separation & Secrets**
+  - Separate configs for `development` (`.env.example`, `docker-compose.yml`) and `production` (`.env.production.example`, `docker-compose.prod.yml`, `render.yaml`, `frontend/vercel.json`).
+  - Zero secrets in repository; all credentials injected via platform secret stores.
+- [x] **10.3 Production Database & Storage Operations**
+  - DB pooling wired (`DB_POOL_SIZE`, `DB_MAX_OVERFLOW`, `DB_POOL_TIMEOUT`, `DB_POOL_RECYCLE`).
+  - Alembic startup/pre-deploy migration verified, `pg_dump` / scratch-DB restore verified across all 9 tables, and orphaned-artifact cleanup CLI (`python -m app.services.storage_cleanup [--apply]`) implemented and tested.
+- [x] **10.4 Observability & Health Checks**
+  - Structured JSON logs with `X-Request-ID`, `/api/health`, `/api/ready` (checking DB, Redis, and storage backend/bucket config), and troubleshooting runbooks documented.
 - [ ] **10.5 Isolated Synthetic Demo Workspace (Optional)**
-  - Seed synthetic sample resume data in a strictly sandboxed demo mode preventing public visitors from accessing or mutating private user data.
-- [ ] **10.6 Final Documentation Suite**
-  - Complete and verify: `README.md`, `ARCHITECTURE.md`, `docs/API.md`, `docs/DATABASE.md`, `docs/RENDERING_ENGINE.md`, `docs/SECURITY.md`, installation/env/deployment/user guides.
-- [ ] **10.7 Post-Deployment Verification**
-  - Execute smoke/E2E verification against live production URL: register, login, edit, template switch, PDF render, PDF download, reload persistence, health endpoints.
+  - Deferred (optional; not required for MVP release).
+- [x] **10.6 Final Documentation Suite**
+  - Created `docs/DEPLOYMENT.md`; updated `README.md`, `ARCHITECTURE.md`, `docs/README.md`, `docs/OPERATIONS.md`, `docs/SECURITY.md`, and `MASTER_ROADMAP.md`.
+- [ ] **10.7 Live Cloud Post-Deployment Verification**
+  - Local production-mode Compose stack (`http://127.0.0.1:8080`) passed all **14/14** acceptance checks (incl. Playwright E2E, two-account IDOR, worker restart recovery, and PostgreSQL backup/restore). Live public HTTPS deployment verification remains pending operator cloud provisioning (no cloud CLIs or credentials are connected here).
 
 #### Acceptance Criteria
-- [ ] Production app is publicly accessible over HTTPS.
-- [ ] Auth, editing, async PDF rendering, downloads, and DB persistence all pass live verification.
-- [ ] Backup/restore runbook is documented and verified.
-- [ ] Monitoring and health checks report healthy state.
-- [ ] Complete documentation suite is accurate and current.
+- [ ] Production app is publicly accessible over HTTPS *(pending operator cloud provisioning — configs & runbooks ready in `docs/DEPLOYMENT.md` & `render.yaml` / `frontend/vercel.json`)*.
+- [x] Auth, editing, async PDF rendering, downloads, JSON export/import, ATS check, AI degraded mode, IDOR isolation, worker restart recovery, and DB persistence all pass full production-mode verification (`docker-compose.prod.yml`).
+- [x] Backup/restore runbook is documented and verified across all 9 PostgreSQL tables.
+- [x] Monitoring and health/readiness endpoints report healthy state (`{"status":"ready","database":"connected","redis":"connected","storage":"ok"}`).
+- [x] Complete documentation suite is accurate and current.
 
 ---
 
@@ -883,3 +882,50 @@ The following capabilities appear in **Part 1.2 (Product Objectives)** or **Part
 
 **4. Next Phase Readiness**
 - **Ready for Phase 10 — Deployment and Production Release** after user review and manual Git commit. No Phase 10 code has been started.
+
+---
+
+### PHASE COMPLETION REPORT — PHASE 10
+
+- **Phase Number:** 10
+- **Phase Name:** Deployment and Production Release
+- **Implementation Status:** In Review *(Local production-mode stack fully verified 14/14; external cloud provisioning not executed — no cloud CLIs/credentials connected)*
+
+**1. Completed Work**
+- **S3 / R2 Artifact Storage & Cleanup:** Added `boto3==1.45.8` to `backend/` and `rendering/`. Implemented private `S3ArtifactStorage` (`ACL="private"`, `validate_storage_key`) preserving the `ArtifactStorage` protocol in `backend/app/services/storage.py`, `write_artifact_to_s3` / `persist_artifact` in `rendering/resutex_render/worker.py`, `storage` bucket check in `/api/ready`, and orphaned-artifact cleanup CLI (`backend/app/services/storage_cleanup.py`).
+- **Database Pooling & Production Config:** Wired `DB_POOL_SIZE`, `DB_MAX_OVERFLOW`, `DB_POOL_TIMEOUT`, `DB_POOL_RECYCLE` into `backend/app/db/session.py`, added production warning when `artifact_storage_backend == "s3"` without `s3_bucket`, and created `.env.production.example`.
+- **Production Container & Cloud Manifests:** Created `infrastructure/docker/backend.prod.Dockerfile` (non-root `appuser` uid `10002`, multi-worker Uvicorn, `--proxy-headers`), `infrastructure/docker/frontend.prod.Dockerfile` (`node:24-alpine` → `nginx:1.27-alpine`), `infrastructure/nginx/nginx.conf` (SPA fallback, immutable `/assets/`, `no-cache` `index.html`, `/api/` reverse proxy, `.mjs` `text/javascript` MIME type), `docker-compose.prod.yml` (internal-only `postgres`/`redis`/`rendering-worker` with zero host ports), `render.yaml` (Render Blueprint), and `frontend/vercel.json` (Vercel same-origin `/api/*` rewrite proxy). Reordered `infrastructure/docker/rendering.Dockerfile` so `worker` is the default final stage.
+- **3 Real Production Bugs Caught & Fixed During Live Acceptance Testing:**
+  1. `PermissionError` reading compiled PDFs across non-root container UIDs (`renderer` `10001` → `appuser` `10002`): added `os.chmod(tmp_name, 0o644)` before `os.replace()` in `rendering/resutex_render/worker.py` and `backend/app/services/storage.py`.
+  2. `nginx:1.27-alpine` served `pdf.worker.min-*.mjs` without a JS MIME type under `X-Content-Type-Options: nosniff`: added `location ~* \.mjs$` with `default_type text/javascript;` in `infrastructure/nginx/nginx.conf`.
+  3. Unhandled PDF.js `Transport destroyed` promise rejection on tab switch/logout unmount: added cancellation guards and `.catch(...)` handlers around `task.destroy()` and `renderPageToCanvas()` in `frontend/src/features/preview/components/PdfPreviewViewer.tsx`.
+- **Documentation Suite:** Created `docs/DEPLOYMENT.md`; rewrote `README.md`; updated `ARCHITECTURE.md` (finalized auth domain topology & storage), `docs/OPERATIONS.md`, `docs/SECURITY.md` (refreshed Phase 10 audit release table), `docs/README.md`, and `MASTER_ROADMAP.md`.
+
+**2. Selected Hosting Providers & Estimated Monthly Costs (Verified Dec 2026)**
+- **Vercel** (Frontend SPA + `/api/*` proxy): Hobby `$0/mo` (non-commercial) / Pro `$20/seat/mo` (commercial)
+- **Render** (Backend `resutex-api` Starter `$7/mo` + Worker `resutex-rendering-worker` Standard 2 GB `$25/mo` + Managed Postgres 17 `basic-256mb` `$6/mo` + Key Value Redis `starter` `$10/mo`)
+- **Cloudflare R2** (Private PDF artifacts, zero egress fees): `$0/mo` free tier (`10 GB-mo`, `1M` Class A, `10M` Class B)
+- **Estimated Total:** **`~$48/mo`** (non-commercial frontend) · **`~$68/mo`** (Vercel Pro commercial) · **`~$93/mo`** (with Render Pro `$25/mo` workspace).
+
+**3. Deployment Status**
+- **Local Production-Mode Stack (`docker-compose.prod.yml`):** **VERIFIED (`14/14` acceptance checks passed on `http://127.0.0.1:8080`).**
+- **Public Cloud Deployment:** **Not yet executed** (no cloud CLIs or credentials configured on this host). Zero live URLs fabricated; complete provisioning manifests and instructions live in `docs/DEPLOYMENT.md`, `render.yaml`, and `frontend/vercel.json`.
+
+**4. Exact Verification Commands & Results**
+- `backend/`: `ruff check .` clean, `ruff format --check .` clean (80 files), `mypy app` clean (57 files), live DB + Redis `pytest -v`: **`58 passed in 21.01s`** (re-run post-`0644` fix: `ruff`/`format`/`mypy` clean, `test_production_readiness.py`: `1 passed, 1 skipped` without `RUN_DB_TESTS`).
+- `rendering/`: `ruff check .` clean, `ruff format --check .` clean (24 files), `mypy resutex_render` clean (15 files), host `pytest -q`: **`74 passed, 22 skipped in 2.79s`**.
+- `frontend/`: `npm run typecheck` exit `0`, `npm run lint` **`0 errors, 0 warnings`**, `npm run test:run`: **`13 passed files, 48 passed tests`**, `npm run build` exit `0` (`index` `273.93 kB` / `84.04 kB` gzip).
+- Security audits (refreshed after `boto3==1.45.8` — zero new advisories):
+  - `pip-audit` (`backend/` & `rendering/`): 1 finding — `pillow 13.0.0` (`CVE-2026-137940`, Medium, no upstream fix published yet; mitigated by zero user image uploads).
+  - `npm audit --json`: 9 advisories (`3 moderate, 3 high, 3 critical`; 8 dev-only under `vitest`/`jsdom`/`esbuild`/`tinypool`/`parse5`/nested `vite`; 1 runtime `zod@3` `GHSA-mrhx-c7xc-m3w5` mitigated by `1 MB` body cap, `512 KB` import cap, and backend Pydantic v2 validation).
+- Live `docker-compose.prod.yml` 14-point acceptance test:
+  - `GET /api/ready`: `200` (`{"status":"ready","service":"Resutex API","version":"0.2.0","database":"connected","redis":"connected","storage":"ok"}`).
+  - Nginx headers: `/` `200 Cache-Control: no-cache X-Frame-Options: DENY`; `/dashboard` `200 text/html`; `/assets/index-*.js` `200 application/javascript public, max-age=31536000, immutable`; `/assets/pdf.worker.min-*.mjs` `200 text/javascript public, max-age=31536000, immutable`.
+  - Point 10 two-account IDOR: all 7 cross-user endpoints returned `404`.
+  - Point 12 worker restart recovery: initial render `1p, 7714 B, 1847 ms` → `restart rendering-worker` → post-restart render `1p, 7714 B, 1405 ms`.
+  - Playwright `e2e/production-acceptance.spec.ts`: **`1 passed (14.0s)`** (register, logout/login, create, edit/autosave, reload refresh, template switch to Modern, real XeLaTeX compile & PDF.js `1 / 1`, `%PDF-` download, JSON export `1.0.0`, ATS check on compiled PDF, JSON import round-trip `Rev 4 → Rev 5`, AI degraded mode, mobile `390×844` preview, logout, **0 console errors, 0 page errors**).
+  - Point 13 PostgreSQL backup & restore drill: `pg_dump` → `createdb resutex_restore_test` → `psql -v ON_ERROR_STOP=1` → all **9 tables** restored (`ai_usage_logs`, `alembic_version`, `ats_analyses`, `password_reset_tokens`, `refresh_tokens`, `render_jobs`, `resume_versions`, `resumes`, `users`) → `dropdb`.
+
+**5. Next Steps for Operator**
+- Review and manually commit the Phase 10 changes.
+- Provision Cloudflare R2 bucket, Render Blueprint (`render.yaml`), and Vercel project (`frontend/vercel.json`) per `docs/DEPLOYMENT.md`, set `COOKIE_SECURE=true` and real secrets, and run the 14-point smoke test against the live HTTPS URL.
