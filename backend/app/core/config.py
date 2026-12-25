@@ -3,7 +3,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 logger = logging.getLogger(__name__)
@@ -76,7 +76,33 @@ class Settings(BaseSettings):
     csrf_cookie_name: str = "resutex_csrf_token"
     rate_limit_enabled: bool = Field(default=True, alias="RATE_LIMIT_ENABLED")
 
+    # AI Resume Assistant (Phase 8 — strictly backend-only, OpenAI-compatible)
+    ai_enabled: bool = Field(default=True, alias="AI_ENABLED")
+    ai_provider: str = Field(default="openai_compatible", alias="AI_PROVIDER")
+    ai_base_url: str = Field(default="https://api.openai.com/v1", alias="AI_BASE_URL")
+    ai_api_key: SecretStr | None = Field(default=None, alias="AI_API_KEY")
+    ai_model: str = Field(default="gpt-4o-mini", alias="AI_MODEL")
+    ai_temperature: float = Field(default=0.2, ge=0.0, le=1.0, alias="AI_TEMPERATURE")
+    ai_timeout_seconds: float = Field(default=25.0, ge=3.0, le=120.0, alias="AI_TIMEOUT_SECONDS")
+    ai_max_output_tokens: int = Field(default=1200, ge=128, le=4096, alias="AI_MAX_OUTPUT_TOKENS")
+    ai_max_retries: int = Field(default=1, ge=0, le=3, alias="AI_MAX_RETRIES")
+    ai_rate_limit_per_minute: int = Field(
+        default=10, ge=1, le=120, alias="AI_RATE_LIMIT_PER_MINUTE"
+    )
+    ai_daily_user_quota: int = Field(default=50, ge=1, le=10000, alias="AI_DAILY_USER_QUOTA")
+
     shared_dir_override: str | None = Field(default=None, alias="SHARED_DIR")
+
+    @field_validator("ai_api_key", mode="before")
+    @classmethod
+    def normalize_ai_api_key(cls, value: object) -> str | None:
+        if value is None:
+            return None
+        if isinstance(value, SecretStr):
+            text = value.get_secret_value().strip()
+            return text or None
+        text = str(value).strip()
+        return text or None
 
     @field_validator("cookie_domain", mode="before")
     @classmethod
@@ -90,6 +116,17 @@ class Settings(BaseSettings):
     def cors_origins(self) -> list[str]:
         """Parse comma-separated CORS origins cleanly."""
         return [origin.strip() for origin in self.cors_origins_raw.split(",") if origin.strip()]
+
+    @property
+    def is_ai_configured(self) -> bool:
+        """Return True only when AI is enabled with non-empty provider credentials."""
+        if not self.ai_enabled or self.ai_api_key is None:
+            return False
+        return bool(
+            self.ai_api_key.get_secret_value().strip()
+            and self.ai_base_url.strip()
+            and self.ai_model.strip()
+        )
 
     @property
     def shared_dir(self) -> Path:
