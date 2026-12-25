@@ -10,10 +10,30 @@ services:
       - "${POSTGRES_HOST_PORT:-5434}:5432"
     volumes:
       - resutex_pgdata:/var/lib/postgresql/data
+    networks:
+      - default
+      - resutex-internal
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-resutex} -d ${POSTGRES_DB:-resutex}"]
       interval: 5s
       timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: resutex-redis
+    command: ["redis-server", "--appendonly", "yes", "--save", "60", "1"]
+    ports:
+      - "${REDIS_HOST_PORT:-6380}:6379"
+    volumes:
+      - resutex_redisdata:/data
+    networks:
+      - default
+      - resutex-internal
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
       retries: 10
 
   backend:
@@ -36,6 +56,13 @@ services:
       COOKIE_DOMAIN: ${COOKIE_DOMAIN:-}
       RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-resutex}:${POSTGRES_PASSWORD:-resutex_dev_password_change_me}@postgres:5432/${POSTGRES_DB:-resutex}
+      REDIS_URL: redis://redis:6379/0
+      ARTIFACT_STORAGE_BACKEND: local
+      ARTIFACT_STORAGE_DIR: /var/lib/resutex/artifacts
+      RENDERER_VERSION: ${RENDERER_VERSION:-0.1.0}
+      FONT_BUILD_VERSION: ${FONT_BUILD_VERSION:-2026.05-bookworm-6fonts}
+      RENDER_JOB_TIMEOUT_SECONDS: ${RENDER_JOB_TIMEOUT_SECONDS:-20}
+      RENDER_JOB_MAX_ATTEMPTS: ${RENDER_JOB_MAX_ATTEMPTS:-3}
       SHARED_DIR: /shared
     ports:
       - "${BACKEND_PORT:-8000}:8000"
@@ -43,8 +70,14 @@ services:
       - ./backend/app:/app/app
       - ./backend/alembic:/app/alembic
       - ./shared:/shared:ro
+      - resutex_artifacts:/var/lib/resutex/artifacts:ro
+    networks:
+      - default
+      - resutex-internal
     depends_on:
       postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     healthcheck:
       test:
@@ -60,6 +93,37 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+
+  rendering-worker:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/rendering.Dockerfile
+      target: worker
+    container_name: resutex-rendering-worker
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=256m
+    mem_limit: 1g
+    cpus: 2.0
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-resutex}:${POSTGRES_PASSWORD:-resutex_dev_password_change_me}@postgres:5432/${POSTGRES_DB:-resutex}
+      REDIS_URL: redis://redis:6379/0
+      ARTIFACT_STORAGE_DIR: /var/lib/resutex/artifacts
+      RENDER_JOB_TIMEOUT_SECONDS: ${RENDER_JOB_TIMEOUT_SECONDS:-20}
+      RESUTEX_SHARED_DIR: /shared
+      RESUTEX_TEXMFCNF: /etc/resutex/tex
+    volumes:
+      - resutex_artifacts:/var/lib/resutex/artifacts:rw
+      - ./shared:/shared:ro
+    networks:
+      - resutex-internal
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
 
   frontend:
     build:
@@ -79,6 +143,7 @@ services:
       backend:
         condition: service_healthy
 
+  # Standalone isolated CLI rendering container (Phase 5, zero network)
   rendering:
     build:
       context: .
@@ -98,5 +163,12 @@ services:
     volumes:
       - ./shared:/shared:ro
 
+networks:
+  default:
+  resutex-internal:
+    internal: true
+
 volumes:
   resutex_pgdata:
+  resutex_redisdata:
+  resutex_artifacts:

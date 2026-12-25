@@ -64,8 +64,10 @@ RUN apt-get purge -y --auto-remove curl unzip && rm -rf /var/lib/apt/lists/*
 COPY infrastructure/tex/texmf.cnf /etc/resutex/tex/texmf.cnf
 RUN chmod 444 /etc/resutex/tex/texmf.cnf
 
-# Create dedicated unprivileged user
-RUN groupadd --gid 10001 renderer && useradd --uid 10001 --gid 10001 --create-home --shell /usr/sbin/nologin renderer
+# Create dedicated unprivileged user and artifact storage directory
+RUN groupadd --gid 10001 renderer && useradd --uid 10001 --gid 10001 --create-home --shell /usr/sbin/nologin renderer \
+    && mkdir -p /var/lib/resutex/artifacts \
+    && chown -R renderer:renderer /var/lib/resutex/artifacts
 
 WORKDIR /app
 COPY shared /shared
@@ -73,15 +75,19 @@ COPY rendering/pyproject.toml rendering/uv.lock ./
 COPY rendering/resutex_render ./resutex_render
 
 FROM base AS runtime
-RUN uv sync --frozen --no-dev && chown -R renderer:renderer /app /shared
+RUN uv sync --frozen --no-dev && chown -R renderer:renderer /app /shared /var/lib/resutex/artifacts
 USER renderer
 ENV PATH="/app/.venv/bin:${PATH}"
 ENTRYPOINT ["resutex-render"]
 CMD ["info"]
 
+FROM runtime AS worker
+ENTRYPOINT ["arq"]
+CMD ["resutex_render.worker.WorkerSettings"]
+
 FROM base AS test
 COPY rendering/tests ./tests
-RUN uv sync --frozen && chown -R renderer:renderer /app /shared
+RUN uv sync --frozen && chown -R renderer:renderer /app /shared /var/lib/resutex/artifacts
 USER renderer
 ENV PATH="/app/.venv/bin:${PATH}" \
     RUN_LATEX_TESTS=1
