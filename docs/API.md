@@ -124,3 +124,10 @@ All AI endpoints require authentication, enforce strict resume ownership (`404` 
 | `GET` | `/api/ai/status` | Returns safe configuration state (`enabled`, `configured`, `provider`, `model`), user 24-hour quota snapshot, and disclaimer. Zero secrets exposed. |
 | `POST` | `/api/resumes/{resume_id}/ai/writing` | Generates structured, PII-minimized writing suggestions (`summary`, `workExperience`, `internships`, `projects`, `skills`) with factual-preservation warnings and clarifying questions. Enforces `expected_revision` (`409`), rate limits & daily quota (`429`), and graceful degraded mode (`503`). |
 | `POST` | `/api/resumes/{resume_id}/ai/tailor` | Reuses Phase 7 deterministic ATS JD comparison and returns grounded tailoring suggestions, clarifying questions, and `requirements_not_evidenced`. |
+
+## Operational Probes (Phase 9)
+
+| Method | Path | Description |
+| --- | --- | --- |
+| `GET` | `/api/health` | Basic liveness and PostgreSQL connectivity probe (`200` / `503`). |
+| `GET` | `/api/ready` | Deep readiness check covering PostgreSQL, Redis, and artifact storage (`200` / `503`). |

@@ -7,7 +7,8 @@ Living technical documentation maintained as each corresponding phase lands:
 - [RENDERING_ENGINE.md](./RENDERING_ENGINE.md) — XeLaTeX compilation pipeline, escaping, sandbox model, font licenses, and Tectonic evaluation (Phase 5)
 - [ATS_ANALYSIS.md](./ATS_ANALYSIS.md) — Deterministic ATS validation engine, scoring formula, PDF inspection heuristics, and limitations (Phase 7)
 - [AI_ASSISTANT.md](./AI_ASSISTANT.md) — Server-side OpenAI-compatible AI assistant, anti-hallucination guardrails, usage controls, and privacy model (Phase 8)
-- `SECURITY.md` — Security architecture, threat model, and Phase 9 audit report (Phase 9+)
+- [SECURITY.md](./SECURITY.md) — Security architecture, threat model, and Phase 9 audit findings by severity
+- [OPERATIONS.md](./OPERATIONS.md) — Health/readiness probes, backup/restore runbook, Redis & worker recovery, and deployment-critical env vars
 
 Root specifications:
 - [../ARCHITECTURE.md](../ARCHITECTURE.md)
