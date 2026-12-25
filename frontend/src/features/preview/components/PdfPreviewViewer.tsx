@@ -104,7 +104,9 @@ export function PdfPreviewViewer({
 
     return () => {
       cancelled = true;
-      void task.destroy();
+      void task.destroy().catch(() => {
+        // Ignore teardown errors when switching tabs or signing out.
+      });
     };
   }, [pdfData]);
 
@@ -149,12 +151,45 @@ export function PdfPreviewViewer({
 
   useEffect(() => {
     if (!pdfDoc || !canvasRef.current) return;
-    void renderPageToCanvas(pdfDoc, pageNumber, canvasRef.current, fitMode, zoom);
+    let cancelled = false;
+    void renderPageToCanvas(pdfDoc, pageNumber, canvasRef.current, fitMode, zoom).catch(
+      (err: unknown) => {
+        if (cancelled) return;
+        const message = err instanceof Error ? err.message : '';
+        if (
+          message.includes('Transport destroyed') ||
+          message.includes('Rendering cancelled')
+        ) {
+          return;
+        }
+        setViewerError(message || 'Unable to render PDF page.');
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
   }, [fitMode, pageNumber, pdfDoc, renderPageToCanvas, zoom]);
 
   useEffect(() => {
     if (!fullscreenOpen || !pdfDoc || !fullscreenCanvasRef.current) return;
-    void renderPageToCanvas(pdfDoc, pageNumber, fullscreenCanvasRef.current, 'custom', 1.35);
+    let cancelled = false;
+    void renderPageToCanvas(
+      pdfDoc,
+      pageNumber,
+      fullscreenCanvasRef.current,
+      'custom',
+      1.35,
+    ).catch((err: unknown) => {
+      if (cancelled) return;
+      const message = err instanceof Error ? err.message : '';
+      if (message.includes('Transport destroyed') || message.includes('Rendering cancelled')) {
+        return;
+      }
+      setViewerError(message || 'Unable to render PDF page.');
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [fullscreenOpen, pageNumber, pdfDoc, renderPageToCanvas]);
 
   const isCompiling = latestJob?.status === 'queued' || latestJob?.status === 'processing';
