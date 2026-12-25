@@ -16,6 +16,7 @@ import {
   Palette,
   RefreshCw,
   Save,
+  ShieldCheck,
   Trash2,
   Upload,
   XCircle,
@@ -36,6 +37,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { DeleteResumeDialog } from '@/features/dashboard/DeleteResumeDialog';
 import { formatRelativeDate } from '@/features/dashboard/format';
+import { AtsAnalysisPanel } from '@/features/ats/components/AtsAnalysisPanel';
 import { ConflictResolutionDialog } from '@/features/editor/components/ConflictResolutionDialog';
 import { SectionNav } from '@/features/editor/components/SectionNav';
 import { VersionHistoryDialog } from '@/features/editor/components/VersionHistoryDialog';
@@ -91,7 +93,7 @@ export function ResumeEditorWorkspace({
   );
   const [versionCount, setVersionCount] = useState(initialResume.version_count);
   const [activeSection, setActiveSection] = useState<ResumeSectionKey>('personalInfo');
-  const [editorMode, setEditorMode] = useState<'content' | 'design'>('content');
+  const [editorMode, setEditorMode] = useState<'content' | 'design' | 'ats'>('content');
   const [mobilePane, setMobilePane] = useState<'edit' | 'preview'>('edit');
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [versionsOpen, setVersionsOpen] = useState(false);
@@ -551,6 +553,21 @@ export function ResumeEditorWorkspace({
                   <Palette className="h-3.5 w-3.5" aria-hidden="true" />
                   Design
                 </Button>
+                <Button
+                  type="button"
+                  role="tab"
+                  aria-selected={editorMode === 'ats'}
+                  size="sm"
+                  variant={editorMode === 'ats' ? 'default' : 'ghost'}
+                  className="h-7 px-2.5 text-xs"
+                  onClick={() => {
+                    setEditorMode('ats');
+                    setMobilePane('edit');
+                  }}
+                >
+                  <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                  ATS Check
+                </Button>
               </div>
               <span className="hidden sm:inline">
                 Schema v{initialResume.schema_version} · Rev {autosave.revision}
@@ -660,7 +677,7 @@ export function ResumeEditorWorkspace({
               />
             </section>
           </div>
-        ) : (
+        ) : editorMode === 'design' ? (
           <div className="grid gap-4 lg:grid-cols-[380px_minmax(0,1fr)]">
             <section
               aria-label="Design customization panel"
@@ -674,6 +691,46 @@ export function ResumeEditorWorkspace({
                 onChange={handleDesignChange}
                 onOpenGallery={() => setGalleryOpen(true)}
                 onResetDefaults={handleResetDesignDefaults}
+              />
+            </section>
+
+            <section
+              aria-label="Resume preview panel"
+              className={cn('min-w-0 lg:block', mobilePane === 'edit' && 'hidden')}
+            >
+              <PreviewWorkspacePane
+                mode={previewMode}
+                onModeChange={setPreviewMode}
+                content={watchedContent}
+                design={design}
+                currentRevision={autosave.revision}
+                renderState={renderState}
+              />
+            </section>
+          </div>
+        ) : (
+          <div className="grid gap-4 lg:grid-cols-[440px_minmax(0,1fr)]">
+            <section
+              aria-label="ATS analysis panel"
+              className={cn(
+                'min-w-0 rounded-lg border bg-card p-5 lg:block',
+                mobilePane === 'preview' && 'hidden',
+              )}
+            >
+              <AtsAnalysisPanel
+                resumeId={initialResume.id}
+                currentRevision={autosave.revision}
+                active={editorMode === 'ats'}
+                onFlushBeforeAnalyze={flushPendingChanges}
+                onNavigateSection={(section) => {
+                  setActiveSection(section);
+                  setEditorMode('content');
+                  setMobilePane('edit');
+                }}
+                onOpenPdfPreview={() => {
+                  setPreviewMode('pdf');
+                  setMobilePane('preview');
+                }}
               />
             </section>
 
