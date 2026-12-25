@@ -103,3 +103,14 @@ Cache key (`input_hash`): deterministic SHA-256 over canonical sorted JSON of `s
 | `GET` | `/api/resumes/{resume_id}/export/json` | Exports `resutex.resume.export.v1` envelope (`schemaVersion`, `exportedAt`, `metadata`, `content`, `design`). Supports `?download=true` for attachment filename header. |
 | `POST` | `/api/resumes/import/json` | Validates payload size (≤ 512 KB → `413`), `exportFormat`, `schemaVersion == "1.0.0"`, `content`, `design`, and template registry; creates a new owned resume (`201`). |
 | `POST` | `/api/resumes/{resume_id}/import/json` | Validates imported JSON identically, enforces `expected_revision` OCC (`409`), creates an automatic `resume_versions` safety backup, and replaces resume content/design. |
+
+## ATS Analysis Endpoints (Phase 7)
+
+All ATS endpoints require authentication, enforce strict resume ownership (returning `404` for missing or cross-user records), and are strictly **read-only** with respect to `resumes` and `resume_versions`.
+
+| Method | Path | Description |
+| --- | --- | --- |
+| `POST` | `/api/resumes/{resume_id}/ats/analyze` | Rate-limited (`30/min`). Runs deterministic structural, content-quality, optional job-description (`<= 30,000` chars), and optional compiled-PDF (`pypdf`/`pdfplumber`) checks. Supports `expected_revision` (`409`), `render_job_id` (ownership-checked `404`), and `include_pdf`. Returns `201 Created` with full report, separate dimension scores, findings, and methodology. |
+| `GET` | `/api/resumes/{resume_id}/ats/latest` | Returns the most recent persisted ATS report for the resume along with `current_revision` and `is_stale`. |
+| `GET` | `/api/resumes/{resume_id}/ats/history` | Returns paginated summary metadata for past ATS analyses (`limit` 1..50, default 20). |
+| `GET` | `/api/resumes/{resume_id}/ats/{analysis_id}` | Returns full details for a single persisted ATS analysis report owned by the caller. |

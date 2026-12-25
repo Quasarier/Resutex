@@ -8,6 +8,7 @@
 1. `0001_initial_foundation` — Enables `pgcrypto` extension.
 2. `0002_auth_and_resumes` — Creates `users`, `refresh_tokens`, `password_reset_tokens`, `resumes`, and `resume_versions`.
 3. `0003_render_jobs` — Creates `render_jobs` for durable async Redis/ARQ rendering, caching, and artifact metadata.
+4. `0004_ats_analyses` — Creates `ats_analyses` for read-only ATS analysis report snapshots linked to specific resume revisions.
 
 ## Schema Overview (Phase 2)
 
@@ -82,6 +83,24 @@
   - `ix_render_jobs_user_resume_created (user_id, resume_id, created_at)`
   - `ix_render_jobs_user_hash_status (user_id, input_hash, status)`
   - `uq_render_jobs_user_idempotency (user_id, idempotency_key) WHERE idempotency_key IS NOT NULL`
+
+### `ats_analyses` (Phase 7)
+- `id` (`UUID`, PK)
+- `user_id` (`UUID`, FK → `users.id` `ON DELETE CASCADE`, indexed)
+- `resume_id` (`UUID`, FK → `resumes.id` `ON DELETE CASCADE`, indexed)
+- `render_job_id` (`UUID`, FK → `render_jobs.id` `ON DELETE SET NULL`, nullable)
+- `resume_revision` (`INTEGER`)
+- `template_id` (`VARCHAR(32)`)
+- `jd_hash` (`VARCHAR(64)`, nullable SHA-256 of sanitized JD text)
+- `jd_excerpt` (`VARCHAR(240)`, nullable)
+- `pdf_analyzed` (`BOOLEAN`, default `false`)
+- `pdf_status` (`VARCHAR(32)`, check `IN ('analyzed', 'stale_pdf_analyzed', 'not_available', 'extraction_failed')`)
+- `structural_score`, `content_quality_score`, `overall_index` (`INTEGER`, check `0..100`)
+- `jd_relevance_score` (`INTEGER`, nullable, check `NULL OR 0..100`)
+- `critical_count`, `warning_count`, `info_count` (`INTEGER`, default `0`)
+- `report` (`JSONB`, full dimensions, findings, JD comparison, PDF summary, methodology)
+- `created_at` (`TIMESTAMPTZ`)
+- Index: `ix_ats_analyses_user_resume_created (user_id, resume_id, created_at)`
 
 ## Common Migration Commands
 

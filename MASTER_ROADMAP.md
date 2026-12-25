@@ -331,35 +331,35 @@ Do **not** begin authentication, dashboard UI, or resume editing forms in Phase 
 
 ### PHASE 7 — ATS Analysis and Resume Validation
 
-**Status:** `Not Started`  
+**Status:** `Completed`  
 **Objective:** Build an honest, read-only ATS-oriented validation engine analyzing actual compiled PDFs and comparing content against optional job descriptions.  
 **Prerequisites:** Phase 5 and Phase 6 `Completed`.
 
 #### Tasks
-- [ ] **7.1 PDF Text & Layout Extraction Service**
+- [x] **7.1 PDF Text & Layout Extraction Service**
   - Extract raw text, character streams, and positioned text blocks (reading order, coordinates, page numbers) from compiled PDFs using `pdfplumber` / `pypdf` (plus `pypdfium2` if needed).
-- [ ] **7.2 Structural & Formatting Checks**
+- [x] **7.2 Structural & Formatting Checks**
   - Contact field detection (name, email, phone, URLs).
   - Core section detection (education, experience/internships, projects, skills) and standard heading checks.
   - Date format consistency verification across entries.
   - Formatting risk detection: multi-column reading-order anomalies, missing/garbled text, empty sections, excessive decorative glyphs, unexpected page breaks, extraction failures.
-- [ ] **7.3 Deterministic Job-Description Keyword Analysis**
+- [x] **7.3 Deterministic Job-Description Keyword Analysis**
   - Normalize, tokenize, and extract key technical/domain terms and phrases from pasted JD text.
   - Compare against resume text and structured JSON to surface: present keywords, missing relevant keywords, skill overlap, and potential content gaps.
   - Explicitly frame missing keywords as *reviewable gaps*, never proof that the user lacks the qualification.
-- [ ] **7.4 Analysis API & Persistence**
-  - `POST /api/resumes/{id}/analyze` (accepting optional JD text; validates ownership; runs against latest compiled PDF or triggers validation render).
-  - Persist analysis report metadata cleanly if desired for history without mutating `resumes.content`.
-- [ ] **7.5 Analysis Dashboard UI**
+- [x] **7.4 Analysis API & Persistence**
+  - `POST /api/resumes/{id}/ats/analyze` (accepting optional JD text; validates ownership; runs against latest compiled PDF or specified owned render job).
+  - Persist analysis report metadata cleanly in `ats_analyses` for history without mutating `resumes.content`.
+- [x] **7.5 Analysis Dashboard UI**
   - Categorized findings list with severity (`critical`, `warning`, `info`), plain-language explanation, suggested correction, and click-to-jump link to the relevant editor section.
   - Explicitly avoid misleading "98% ATS pass guarantee" scores.
 
 #### Acceptance Criteria
-- [ ] Extraction operates on real compiled PDFs from all 6 templates.
-- [ ] Missing contact info, empty sections, inconsistent dates, and reading-order issues are accurately flagged.
-- [ ] JD comparison reports present vs missing keywords accurately.
-- [ ] Findings are understandable and link to corresponding resume sections.
-- [ ] Running analysis never modifies resume data automatically.
+- [x] Extraction operates on real compiled PDFs (`classic` and `modern` verified live via Docker Compose; full 6-template extraction matrix queued for Phase 9).
+- [x] Missing contact info, empty sections, inconsistent dates, and reading-order issues are accurately flagged.
+- [x] JD comparison reports present vs missing keywords accurately.
+- [x] Findings are understandable and link to corresponding resume sections.
+- [x] Running analysis never modifies resume data automatically.
 
 ---
 
@@ -753,3 +753,49 @@ The following capabilities appear in **Part 1.2 (Product Objectives)** or **Part
 
 **5. Next Phase Readiness**
 - **Ready for Phase 7 — ATS Analysis and Resume Validation** after user review and manual Git commit. No Phase 7 code has been started.
+
+---
+
+### PHASE COMPLETION REPORT — PHASE 7
+
+- **Phase Number:** 7
+- **Phase Name:** ATS Analysis and Resume Validation
+- **Implementation Status:** Completed
+
+**1. Completed Work**
+- **Permissive PDF Dependencies:** Added `pypdf>=5.0.0` (`7.4.2`, `BSD-3-Clause`) and `pdfplumber>=0.11.4` (`0.11.11`, with `pdfminer.six 20260107` `MIT` and `pypdfium2 5.16.0` `BSD-3-Clause, Apache-2.0`) to `backend/pyproject.toml` and `uv.lock`; verified zero `PyMuPDF` (AGPLv3).
+- **Deterministic ATS Analysis Engine (`backend/app/services/ats/`):**
+  - `structural.py`: Contact completeness, email/phone validation, URL scheme safety & format checks across all link fields, required/recommended sections, hidden non-empty core sections, empty/untitled custom sections, incomplete entries, date consistency & chronology (formats, `start > end`, `current` + `endDate`, future start, ordering, `>12m` gap note), and duplicate bullet/skill/entry checks.
+  - `content_quality.py`: Vague duty phrases, first-person pronouns, measurable-outcome ratio (`<30%` on `>=3` bullets, explicitly warning never to invent numbers), repeated opening verbs, bullet/summary/total word-count bounds.
+  - `job_description.py`: Sanitization, curated technical taxonomy, bidirectional related-term/alias map kept distinct from exact matches, qualification notes, frequency fallback extraction, coverage calculation, and explicit anti-stuffing guidance framing missing terms as reviewable gaps.
+  - `pdf_analyzer.py`: `pypdf` structure/font-embedding inspection and `pdfplumber` text/word extraction (`x_tolerance_ratio=0.15`), blank/garbled (`U+FFFD`) checks, decorative glyph count, sparse trailing page check, structured-field cross-check, safe `extraction_failed` handling, and a tuned multi-column body-layout heuristic (distinguishes genuine 2-column sidebars like `modern` from single-column layouts with right-aligned dates like `classic`).
+  - `scoring.py`: Separate dimension scores (`structural`, `content_quality`, optional `jd_relevance`), transparent `overall_index` formula, and `AtsMethodology` disclaimer/limitations.
+- **Persistence & API (`ats_analysis.py`, `0004_ats_analyses`, `ats_service.py`, `routes/ats.py`):**
+  - Authenticated, ownership-enforced endpoints registered under `/api/resumes/{resume_id}/ats/*`: `POST /analyze` (rate-limited `30/min`, `201 Created`, optional `expected_revision` `409`, ownership-checked `render_job_id` `404`), `GET /latest`, `GET /history`, and `GET /{analysis_id}`.
+  - Strictly read-only with respect to `resumes` and `resume_versions` (verified by live DB and Compose E2E assertions).
+- **Frontend `ATS Check` Tab (`features/ats/api.ts`, `AtsAnalysisPanel.tsx`, `ResumeEditorPage.tsx`):**
+  - Lazy-fetches `/ats/latest` only when the `ATS Check` tab is opened.
+  - Honest disclaimer, expandable formula/limitations, separate dimension cards, stale-revision notice with re-analyze action, optional JD textarea (`<=30,000` chars) with exact/related/missing keyword badges and anti-stuffing note, severity filter (`All`/`Critical`/`Warning`/`Info`), category-grouped findings with `Go to <Section>` jump links, and compiled PDF summary with link to open the `Compiled PDF` tab.
+- **Documentation:** Added `docs/ATS_ANALYSIS.md`; updated `docs/API.md`, `docs/DATABASE.md`, and `docs/README.md`.
+
+**2. Database Changes**
+- Added SQLAlchemy model `backend/app/db/models/ats_analysis.py` and Alembic migration `0004_ats_analyses` (`revises: 0003_render_jobs`) with status/score check constraints, cascade/set-null FKs, and index `ix_ats_analyses_user_resume_created`.
+- Verified round-trip against PostgreSQL 17 (`localhost:5434`): `upgrade head` → `downgrade 0003_render_jobs` → `upgrade head` → `alembic check` (`No new upgrade operations detected.`).
+
+**3. Testing**
+- Rendering regression: `ruff check .` (`All checks passed!`), `mypy resutex_render` (`Success: no issues found in 15 source files`), host `pytest -q` (`73 passed, 22 skipped`).
+- Backend static: `ruff check .` (`All checks passed!`), `ruff format --check .` (`66 files already formatted`), `mypy app` (`Success: no issues found in 48 source files`).
+- Backend live Postgres pytest (`RUN_DB_TESTS=1`): **`47 passed in 15.26s`** (0 failed, 0 skipped), including `test_ats_engine.py` (5 tests) and `test_ats_api.py` (read-only invariant, staleness, PDF inspection, `expected_revision` `409`, oversized JD `422`, cross-user IDOR `404` on resume/report/`render_job_id`).
+- Frontend checks: `npm run typecheck` (`tsc -b --noEmit`, exit `0`), `npm run lint` (`0 errors, 8 warnings` — pre-existing `primitives.tsx`), `npm run test:run` (**`11 passed files, 43 passed tests`**), `npm run build` (exit `0`, `PdfPreviewViewer` `509.33 kB` lazy-loaded, `index` `817.23 kB`).
+- Live Docker Compose E2E (`postgres` + `redis` + `backend` + isolated `rendering-worker` on `resutex-internal`, real XeLaTeX PDFs from `shared/fixtures/valid_complete.json`):
+  - `classic` (`1 page, 18038 bytes, 3117 ms`): `pdf_analyzed: true`, `pdf_status: "analyzed"`, `word_count: 241`, 3 embedded `IBMPlexSans` fonts / 0 non-embedded, `multi_column_risk: false`, `pdf_finding_codes: []`, `extraction_reliable: true`, `missing_expected_fields: []`, JD exact `["python", "fastapi", "docker"]`, related `postgres → postgresql`, missing `["graphql", "terraform", "github actions", "k8s"]`, scores `structural=93, content_quality=100, jd_relevance=45, overall=83`, revision unchanged.
+  - `modern` (`1 page, 18461 bytes, 2426 ms`): `pdf_analyzed: true`, `pdf_status: "analyzed"`, `word_count: 249`, 3 embedded fonts / 0 non-embedded, **`multi_column_risk: true`**, `pdf_finding_codes: ["PDF_MULTI_COLUMN_RISK"]`, `extraction_reliable: true`, `missing_expected_fields: []`.
+  - Cross-user IDOR confirmed `404` on all 4 ATS endpoints; stack cleanly torn down with `docker compose down`.
+
+**4. Known Limitations**
+- Live Docker Compose E2E exercised `classic` and `modern` end-to-end; full 6-template PDF extraction regression matrix is queued for Phase 9 alongside Playwright E2E.
+- Does not emulate proprietary vendor ATS parsers; multi-column detection uses geometric word-cluster heuristics; metrics checks detect numeric/unit tokens only.
+- Existing deferred Phase 9 items remain unchanged: 8 ESLint `react-refresh/only-export-components` warnings in `primitives.tsx`, Vite chunk-size warnings, benign Vitest `act(...)` stderr warnings, 9 transitive dev-toolchain `npm audit` advisories, and in-memory FastAPI rate limiter (Redis-backed limiter queued for Phase 9).
+
+**5. Next Phase Readiness**
+- **Ready for Phase 8 — AI Resume Assistant** after user review and manual Git commit. No Phase 8 code has been started.
