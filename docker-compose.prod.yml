@@ -1,0 +1,191 @@
+# =============================================================================
+# Resutex — Self-Hosted / Local Production-Like Docker Compose Stack
+# Usage:
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# Notes:
+# - PostgreSQL, Redis, and rendering-worker stay strictly on resutex-internal
+#   (zero public host ports). Only the Nginx frontend edge is exposed.
+# - Set COOKIE_SECURE=true behind a TLS terminator (Caddy/Traefik/Cloudflare).
+# =============================================================================
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: resutex-prod-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-resutex}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-resutex_prod_local_change_me}
+      POSTGRES_DB: ${POSTGRES_DB:-resutex}
+    volumes:
+      - resutex_prod_pgdata:/var/lib/postgresql/data
+    networks:
+      - resutex-internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-resutex} -d ${POSTGRES_DB:-resutex}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: resutex-prod-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--save", "60", "1"]
+    volumes:
+      - resutex_prod_redisdata:/data
+    networks:
+      - resutex-internal
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/backend.prod.Dockerfile
+    container_name: resutex-prod-backend
+    restart: unless-stopped
+    command:
+      [
+        "sh",
+        "-c",
+        "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers ${UVICORN_WORKERS:-2} --proxy-headers --forwarded-allow-ips='*'",
+      ]
+    environment:
+      APP_NAME: ${APP_NAME:-Resutex API}
+      APP_ENV: production
+      DEBUG: "false"
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      PORT: "8000"
+      UVICORN_WORKERS: ${UVICORN_WORKERS:-2}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://127.0.0.1:8080,http://localhost:8080}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-prod-local-test-secret-replace-with-32plus-random-chars}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-15}
+      REFRESH_TOKEN_EXPIRE_DAYS: ${REFRESH_TOKEN_EXPIRE_DAYS:-14}
+      PASSWORD_RESET_TOKEN_EXPIRE_MINUTES: ${PASSWORD_RESET_TOKEN_EXPIRE_MINUTES:-30}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      COOKIE_SAMESITE: ${COOKIE_SAMESITE:-lax}
+      COOKIE_DOMAIN: ${COOKIE_DOMAIN:-}
+      RATE_LIMIT_ENABLED: "true"
+      RATE_LIMIT_BACKEND: redis
+      RATE_LIMIT_FAIL_MODE: ${RATE_LIMIT_FAIL_MODE:-fallback}
+      MAX_REQUEST_BODY_BYTES: ${MAX_REQUEST_BODY_BYTES:-1048576}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-resutex}:${POSTGRES_PASSWORD:-resutex_prod_local_change_me}@postgres:5432/${POSTGRES_DB:-resutex}
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-5}
+      DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-10}
+      DB_POOL_TIMEOUT: ${DB_POOL_TIMEOUT:-30}
+      DB_POOL_RECYCLE: ${DB_POOL_RECYCLE:-1800}
+      REDIS_URL: redis://redis:6379/0
+      ARTIFACT_STORAGE_BACKEND: ${ARTIFACT_STORAGE_BACKEND:-local}
+      ARTIFACT_STORAGE_DIR: /var/lib/resutex/artifacts
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:-}
+      S3_REGION: ${S3_REGION:-auto}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+      S3_KEY_PREFIX: ${S3_KEY_PREFIX:-}
+      RENDERER_VERSION: ${RENDERER_VERSION:-0.1.0}
+      FONT_BUILD_VERSION: ${FONT_BUILD_VERSION:-2026.05-bookworm-6fonts}
+      RENDER_JOB_TIMEOUT_SECONDS: ${RENDER_JOB_TIMEOUT_SECONDS:-20}
+      RENDER_JOB_MAX_ATTEMPTS: ${RENDER_JOB_MAX_ATTEMPTS:-3}
+      AI_ENABLED: ${AI_ENABLED:-true}
+      AI_PROVIDER: ${AI_PROVIDER:-openai_compatible}
+      AI_BASE_URL: ${AI_BASE_URL:-https://api.openai.com/v1}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-gpt-4o-mini}
+      AI_TEMPERATURE: ${AI_TEMPERATURE:-0.2}
+      AI_TIMEOUT_SECONDS: ${AI_TIMEOUT_SECONDS:-25}
+      AI_MAX_OUTPUT_TOKENS: ${AI_MAX_OUTPUT_TOKENS:-1200}
+      AI_MAX_RETRIES: ${AI_MAX_RETRIES:-1}
+      AI_RATE_LIMIT_PER_MINUTE: ${AI_RATE_LIMIT_PER_MINUTE:-10}
+      AI_DAILY_USER_QUOTA: ${AI_DAILY_USER_QUOTA:-50}
+    volumes:
+      - resutex_prod_artifacts:/var/lib/resutex/artifacts:ro
+    networks:
+      - resutex-internal
+      - edge
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/ready', timeout=3)",
+        ]
+      interval: 10s
+      timeout: 5s
+      start_period: 25s
+      retries: 6
+
+  # Isolated XeLaTeX worker: NO public ports, internal network only, read-only rootfs
+  rendering-worker:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/rendering.Dockerfile
+      target: worker
+    container_name: resutex-prod-rendering-worker
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=256m
+    mem_limit: 1g
+    cpus: 2.0
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-resutex}:${POSTGRES_PASSWORD:-resutex_prod_local_change_me}@postgres:5432/${POSTGRES_DB:-resutex}
+      REDIS_URL: redis://redis:6379/0
+      ARTIFACT_STORAGE_BACKEND: ${ARTIFACT_STORAGE_BACKEND:-local}
+      ARTIFACT_STORAGE_DIR: /var/lib/resutex/artifacts
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:-}
+      S3_REGION: ${S3_REGION:-auto}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+      S3_KEY_PREFIX: ${S3_KEY_PREFIX:-}
+      RENDER_JOB_TIMEOUT_SECONDS: ${RENDER_JOB_TIMEOUT_SECONDS:-20}
+      RESUTEX_SHARED_DIR: /shared
+      RESUTEX_TEXMFCNF: /etc/resutex/tex
+    volumes:
+      - resutex_prod_artifacts:/var/lib/resutex/artifacts:rw
+    networks:
+      - resutex-internal
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/frontend.prod.Dockerfile
+      args:
+        VITE_API_BASE_URL: /api
+    container_name: resutex-prod-frontend
+    restart: unless-stopped
+    ports:
+      - "${PROD_HTTP_PORT:-8080}:80"
+    networks:
+      - edge
+    depends_on:
+      backend:
+        condition: service_healthy
+
+networks:
+  edge:
+  resutex-internal:
+    internal: true
+
+volumes:
+  resutex_prod_pgdata:
+  resutex_prod_redisdata:
+  resutex_prod_artifacts:

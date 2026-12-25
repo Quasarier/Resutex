@@ -1,0 +1,131 @@
+# =============================================================================
+# Resutex — Render Production Blueprint
+# Deploy via Render Dashboard -> Blueprints (requires paid workspace/compute
+# because background workers and persistent Postgres/Redis are NOT free-tier).
+# All sensitive values are marked sync: false and must be supplied in Render.
+# =============================================================================
+
+services:
+  - type: web
+    name: resutex-api
+    runtime: docker
+    dockerfilePath: ./infrastructure/docker/backend.prod.Dockerfile
+    dockerContext: .
+    plan: starter
+    region: oregon
+    healthCheckPath: /api/ready
+    preDeployCommand: alembic upgrade head
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: DEBUG
+        value: "false"
+      - key: LOG_LEVEL
+        value: INFO
+      - key: UVICORN_WORKERS
+        value: "2"
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: COOKIE_SAMESITE
+        value: lax
+      - key: COOKIE_DOMAIN
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: RATE_LIMIT_ENABLED
+        value: "true"
+      - key: RATE_LIMIT_BACKEND
+        value: redis
+      - key: RATE_LIMIT_FAIL_MODE
+        value: closed
+      - key: MAX_REQUEST_BODY_BYTES
+        value: "1048576"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: resutex-postgres
+          property: connectionString
+      - key: DB_POOL_SIZE
+        value: "5"
+      - key: DB_MAX_OVERFLOW
+        value: "10"
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: resutex-redis
+          property: connectionString
+      - key: ARTIFACT_STORAGE_BACKEND
+        value: s3
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_ENDPOINT_URL
+        sync: false
+      - key: S3_REGION
+        value: auto
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: S3_KEY_PREFIX
+        value: resutex-prod
+      - key: AI_ENABLED
+        value: "true"
+      - key: AI_PROVIDER
+        value: openai_compatible
+      - key: AI_BASE_URL
+        value: https://api.openai.com/v1
+      - key: AI_API_KEY
+        sync: false
+      - key: AI_MODEL
+        value: gpt-4o-mini
+
+  - type: worker
+    name: resutex-rendering-worker
+    runtime: docker
+    dockerfilePath: ./infrastructure/docker/rendering.Dockerfile
+    dockerContext: .
+    dockerCommand: arq resutex_render.worker.WorkerSettings
+    plan: standard # 2 GB RAM / 1 CPU recommended for TeX Live + XeLaTeX bursts
+    region: oregon
+    envVars:
+      - key: LOG_LEVEL
+        value: INFO
+      - key: DATABASE_URL
+        fromDatabase:
+          name: resutex-postgres
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: resutex-redis
+          property: connectionString
+      - key: ARTIFACT_STORAGE_BACKEND
+        value: s3
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_ENDPOINT_URL
+        sync: false
+      - key: S3_REGION
+        value: auto
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: S3_KEY_PREFIX
+        value: resutex-prod
+      - key: RENDER_JOB_TIMEOUT_SECONDS
+        value: "20"
+
+  - type: keyvalue
+    name: resutex-redis
+    plan: starter # 256 MB persistent Redis Key Value
+    region: oregon
+    ipAllowList: [] # Private internal access only
+
+databases:
+  - name: resutex-postgres
+    plan: basic-256mb
+    region: oregon
+    postgresMajorVersion: "17"
+    ipAllowList: [] # Private internal access only

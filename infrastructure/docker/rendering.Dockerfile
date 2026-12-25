@@ -81,10 +81,6 @@ ENV PATH="/app/.venv/bin:${PATH}"
 ENTRYPOINT ["resutex-render"]
 CMD ["info"]
 
-FROM runtime AS worker
-ENTRYPOINT ["arq"]
-CMD ["resutex_render.worker.WorkerSettings"]
-
 FROM base AS test
 COPY rendering/tests ./tests
 RUN uv sync --frozen && chown -R renderer:renderer /app /shared /var/lib/resutex/artifacts
@@ -92,3 +88,7 @@ USER renderer
 ENV PATH="/app/.venv/bin:${PATH}" \
     RUN_LATEX_TESTS=1
 CMD ["pytest", "-v"]
+
+FROM runtime AS worker
+ENTRYPOINT ["arq"]
+CMD ["resutex_render.worker.WorkerSettings"]
