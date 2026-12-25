@@ -5,8 +5,10 @@ import {
   ArrowLeft,
   CheckCircle2,
   Copy,
+  Download,
   Edit3,
   Eye,
+  FileJson,
   History,
   LayoutGrid,
   Loader2,
@@ -15,6 +17,7 @@ import {
   RefreshCw,
   Save,
   Trash2,
+  Upload,
   XCircle,
 } from 'lucide-react';
 import { FormProvider, useForm } from 'react-hook-form';
@@ -34,9 +37,15 @@ import { Input } from '@/components/ui/input';
 import { DeleteResumeDialog } from '@/features/dashboard/DeleteResumeDialog';
 import { formatRelativeDate } from '@/features/dashboard/format';
 import { ConflictResolutionDialog } from '@/features/editor/components/ConflictResolutionDialog';
-import { ResumeDraftPreview } from '@/features/editor/components/ResumeDraftPreview';
 import { SectionNav } from '@/features/editor/components/SectionNav';
 import { VersionHistoryDialog } from '@/features/editor/components/VersionHistoryDialog';
+import { exportResumeJson, triggerBlobDownload } from '@/features/preview/api';
+import { ImportJsonDialog } from '@/features/preview/components/ImportJsonDialog';
+import {
+  PreviewWorkspacePane,
+  type PreviewMode,
+} from '@/features/preview/components/PreviewWorkspacePane';
+import { useResumeRender } from '@/features/preview/hooks/useResumeRender';
 import { editorContentSchema, type EditorContentValues } from '@/features/editor/editorSchema';
 import { useResumeAutosave } from '@/features/editor/hooks/useResumeAutosave';
 import {
@@ -86,6 +95,8 @@ export function ResumeEditorWorkspace({
   const [mobilePane, setMobilePane] = useState<'edit' | 'preview'>('edit');
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [versionsOpen, setVersionsOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [previewMode, setPreviewMode] = useState<PreviewMode>('draft');
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [conflictBusy, setConflictBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -117,6 +128,13 @@ export function ResumeEditorWorkspace({
     initialUpdatedAt: initialResume.updated_at,
     debounceMs,
     onServerSynced: handleServerSynced,
+  });
+
+  const renderState = useResumeRender({
+    resumeId: initialResume.id,
+    currentRevision: autosave.revision,
+    autosaveSaved: autosave.saveStatus === 'saved',
+    enabled: previewMode === 'pdf',
   });
 
   const isContentValid = useCallback((content: EditorContentValues): boolean => {
@@ -292,6 +310,28 @@ export function ResumeEditorWorkspace({
     }
   };
 
+  const handleExportJson = async () => {
+    setActionError(null);
+    try {
+      const envelope = await exportResumeJson(initialResume.id);
+      const safeName = (title.trim() || 'Resume').replace(/[^A-Za-z0-9._-]+/g, '_');
+      const blob = new Blob([JSON.stringify(envelope, null, 2)], {
+        type: 'application/json',
+      });
+      triggerBlobDownload(blob, `${safeName}.json`);
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : 'Unable to export resume JSON.');
+    }
+  };
+
+  const handleDownloadPdfAction = async () => {
+    setActionError(null);
+    if (previewMode !== 'pdf') {
+      setPreviewMode('pdf');
+    }
+    await renderState.downloadPdf();
+  };
+
   const errorSections = useMemo(() => {
     const errs = methods.formState.errors;
     const map: Partial<Record<ResumeSectionKey, boolean>> = {};
@@ -419,6 +459,30 @@ export function ResumeEditorWorkspace({
                 <History className="h-3.5 w-3.5" aria-hidden="true" />
                 Versions ({versionCount})
               </Button>
+
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button type="button" variant="outline" size="sm">
+                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                    Export
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onSelect={() => void handleDownloadPdfAction()}>
+                    <Download className="h-4 w-4" aria-hidden="true" />
+                    Download PDF
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => void handleExportJson()}>
+                    <FileJson className="h-4 w-4" aria-hidden="true" />
+                    Export JSON
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={() => setImportOpen(true)}>
+                    <Upload className="h-4 w-4" aria-hidden="true" />
+                    Import JSON
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
 
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -581,12 +645,19 @@ export function ResumeEditorWorkspace({
               />
             </section>
 
-            {/* Live HTML Draft Preview */}
+            {/* Live Dual-Layer Preview */}
             <section
               aria-label="Resume preview panel"
               className={cn('min-w-0 lg:block', mobilePane === 'edit' && 'hidden')}
             >
-              <ResumeDraftPreview content={watchedContent} design={design} />
+              <PreviewWorkspacePane
+                mode={previewMode}
+                onModeChange={setPreviewMode}
+                content={watchedContent}
+                design={design}
+                currentRevision={autosave.revision}
+                renderState={renderState}
+              />
             </section>
           </div>
         ) : (
@@ -610,10 +681,26 @@ export function ResumeEditorWorkspace({
               aria-label="Resume preview panel"
               className={cn('min-w-0 lg:block', mobilePane === 'edit' && 'hidden')}
             >
-              <ResumeDraftPreview content={watchedContent} design={design} />
+              <PreviewWorkspacePane
+                mode={previewMode}
+                onModeChange={setPreviewMode}
+                content={watchedContent}
+                design={design}
+                currentRevision={autosave.revision}
+                renderState={renderState}
+              />
             </section>
           </div>
         )}
+
+        <ImportJsonDialog
+          open={importOpen}
+          onOpenChange={setImportOpen}
+          currentResumeId={initialResume.id}
+          currentRevision={autosave.revision}
+          onImportedReplace={(detail) => applyServerSnapshot(detail)}
+          onImportedNew={(detail) => navigate(`/resumes/${detail.id}`)}
+        />
 
         <TemplateGalleryDialog
           open={galleryOpen}

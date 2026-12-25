@@ -185,6 +185,72 @@ export async function apiFetch<T>(
   return (await response.json()) as T;
 }
 
+export interface BinaryResponse {
+  blob: Blob;
+  arrayBuffer: ArrayBuffer;
+  filename: string | null;
+  etag: string | null;
+  contentType: string;
+}
+
+function parseFilenameFromDisposition(header: string | null): string | null {
+  if (!header) return null;
+  const match = /filename="([^"]+)"/i.exec(header);
+  if (match?.[1]) return match[1];
+  const bare = /filename=([^;\s]+)/i.exec(header);
+  return bare?.[1]?.replace(/^"|"$/g, '') ?? null;
+}
+
+export async function apiFetchBinary(
+  path: string,
+  init?: RequestInit,
+  options?: { skipRefresh?: boolean },
+): Promise<BinaryResponse> {
+  const method = (init?.method ?? 'GET').toUpperCase();
+  const headers = new Headers(init?.headers);
+
+  const accessToken = useAuthStore.getState().accessToken;
+  if (accessToken && !headers.has('Authorization')) {
+    headers.set('Authorization', `Bearer ${accessToken}`);
+  }
+
+  if (MUTATING_METHODS.has(method)) {
+    const csrfToken = getCookieValue(CSRF_COOKIE_NAME);
+    if (csrfToken && !headers.has('X-CSRF-Token')) {
+      headers.set('X-CSRF-Token', csrfToken);
+    }
+  }
+
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    ...init,
+    method,
+    headers,
+    credentials: 'include',
+  });
+
+  if (response.status === 401 && !options?.skipRefresh && !NO_REFRESH_PATHS.has(path)) {
+    const refreshed = await tryRefreshAccessToken();
+    if (refreshed) {
+      return apiFetchBinary(path, init, { skipRefresh: true });
+    }
+  }
+
+  if (!response.ok) {
+    throw await parseErrorResponse(response);
+  }
+
+  const contentType = response.headers.get('Content-Type') ?? 'application/octet-stream';
+  const arrayBuffer = await response.arrayBuffer();
+  const blob = new Blob([arrayBuffer], { type: contentType });
+  return {
+    blob,
+    arrayBuffer,
+    filename: parseFilenameFromDisposition(response.headers.get('Content-Disposition')),
+    etag: response.headers.get('ETag'),
+    contentType,
+  };
+}
+
 export function fetchHealth(): Promise<HealthStatus> {
   return apiFetch<HealthStatus>('/health', undefined, { skipRefresh: true });
 }
