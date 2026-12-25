@@ -176,7 +176,7 @@ describe('Dashboard & Resume Management', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Create resume' }));
 
-    expect(await screen.findByText('Draft Preview')).toBeInTheDocument();
+    expect(await screen.findByRole('tab', { name: /Draft Preview/i })).toBeInTheDocument();
     expect(screen.getByLabelText('Resume title')).toHaveValue('Platform Architect');
     expect(screen.getByText('Personal Information')).toBeInTheDocument();
   });
