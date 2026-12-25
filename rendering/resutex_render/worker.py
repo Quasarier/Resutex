@@ -75,11 +75,84 @@ def write_artifact_atomically(storage_dir: Path, storage_key: str, data: bytes) 
     try:
         with os.fdopen(fd, "wb") as handle:
             handle.write(data)
+        os.chmod(tmp_name, 0o644)
         os.replace(tmp_name, target)
     except Exception:
         if os.path.exists(tmp_name):
             os.unlink(tmp_name)
         raise
+
+
+def write_artifact_to_s3(
+    storage_key: str,
+    data: bytes,
+    *,
+    bucket: str,
+    endpoint_url: str | None = None,
+    region: str = "auto",
+    access_key_id: str | None = None,
+    secret_access_key: str | None = None,
+    key_prefix: str = "",
+    client: Any | None = None,
+) -> None:
+    """Upload validated PDF bytes privately to S3-compatible object storage (S3 / R2)."""
+    if (
+        not storage_key
+        or storage_key.startswith("/")
+        or "\\" in storage_key
+        or ".." in storage_key.split("/")
+    ):
+        raise ValueError(f"Unsafe artifact storage key: {storage_key!r}")
+    clean_prefix = key_prefix.strip().strip("/")
+    obj_key = f"{clean_prefix}/{storage_key}" if clean_prefix else storage_key
+
+    s3 = client
+    if s3 is None:
+        import boto3
+
+        kwargs: dict[str, Any] = {"region_name": region or "auto"}
+        if endpoint_url:
+            kwargs["endpoint_url"] = endpoint_url
+        if access_key_id and secret_access_key:
+            kwargs["aws_access_key_id"] = access_key_id
+            kwargs["aws_secret_access_key"] = secret_access_key
+        s3 = boto3.client("s3", **kwargs)
+
+    s3.put_object(
+        Bucket=bucket,
+        Key=obj_key,
+        Body=data,
+        ContentType="application/pdf",
+        ACL="private",
+    )
+
+
+def persist_artifact(
+    storage_dir: Path,
+    storage_key: str,
+    data: bytes,
+    *,
+    s3_client: Any | None = None,
+) -> None:
+    """Persist validated PDF artifact via configured backend ('local' or 's3')."""
+    backend = os.environ.get("ARTIFACT_STORAGE_BACKEND", "local").strip().lower()
+    if backend == "s3":
+        bucket = os.environ.get("S3_BUCKET", "").strip()
+        if not bucket:
+            raise ValueError("ARTIFACT_STORAGE_BACKEND=s3 requires S3_BUCKET to be set.")
+        write_artifact_to_s3(
+            storage_key,
+            data,
+            bucket=bucket,
+            endpoint_url=os.environ.get("S3_ENDPOINT_URL", "").strip() or None,
+            region=os.environ.get("S3_REGION", "auto").strip() or "auto",
+            access_key_id=os.environ.get("S3_ACCESS_KEY_ID", "").strip() or None,
+            secret_access_key=os.environ.get("S3_SECRET_ACCESS_KEY", "").strip() or None,
+            key_prefix=os.environ.get("S3_KEY_PREFIX", "").strip(),
+            client=s3_client,
+        )
+        return
+    write_artifact_atomically(storage_dir, storage_key, data)
 
 
 def _get_timeout_seconds() -> float:
@@ -289,7 +362,7 @@ async def render_resume_job(ctx: dict[str, Any], job_id_str: str) -> dict[str, A
         )
 
     storage_key = f"renders/{user_id}/{input_hash}.pdf"
-    await asyncio.to_thread(write_artifact_atomically, storage_dir, storage_key, result.pdf_bytes)
+    await asyncio.to_thread(persist_artifact, storage_dir, storage_key, result.pdf_bytes)
 
     diagnostics_json = json.dumps(result.diagnostics.model_dump())
     async with pool.acquire() as conn:

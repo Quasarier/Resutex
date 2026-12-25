@@ -36,13 +36,23 @@ class Settings(BaseSettings):
         default="postgresql+asyncpg://resutex:resutex_dev_password_change_me@localhost:5434/resutex",
         alias="DATABASE_URL",
     )
+    db_pool_size: int = Field(default=5, ge=1, le=50, alias="DB_POOL_SIZE")
+    db_max_overflow: int = Field(default=10, ge=0, le=100, alias="DB_MAX_OVERFLOW")
+    db_pool_timeout: int = Field(default=30, ge=5, le=120, alias="DB_POOL_TIMEOUT")
+    db_pool_recycle: int = Field(default=1800, ge=60, le=7200, alias="DB_POOL_RECYCLE")
 
     # Redis / ARQ async rendering queue & artifact storage
     redis_url: str = Field(default="redis://localhost:6380/0", alias="REDIS_URL")
-    artifact_storage_backend: Literal["local"] = Field(
+    artifact_storage_backend: Literal["local", "s3"] = Field(
         default="local", alias="ARTIFACT_STORAGE_BACKEND"
     )
     artifact_storage_dir: str = Field(default="./.local_artifacts", alias="ARTIFACT_STORAGE_DIR")
+    s3_bucket: str | None = Field(default=None, alias="S3_BUCKET")
+    s3_endpoint_url: str | None = Field(default=None, alias="S3_ENDPOINT_URL")
+    s3_region: str = Field(default="auto", alias="S3_REGION")
+    s3_access_key_id: str | None = Field(default=None, alias="S3_ACCESS_KEY_ID")
+    s3_secret_access_key: SecretStr | None = Field(default=None, alias="S3_SECRET_ACCESS_KEY")
+    s3_key_prefix: str = Field(default="", alias="S3_KEY_PREFIX")
     renderer_version: str = Field(default="0.1.0", alias="RENDERER_VERSION")
     font_build_version: str = Field(default="2026.05-bookworm-6fonts", alias="FONT_BUILD_VERSION")
     render_job_timeout_seconds: int = Field(
@@ -102,9 +112,17 @@ class Settings(BaseSettings):
 
     shared_dir_override: str | None = Field(default=None, alias="SHARED_DIR")
 
-    @field_validator("ai_api_key", mode="before")
+    @field_validator("s3_bucket", "s3_endpoint_url", "s3_access_key_id", mode="before")
     @classmethod
-    def normalize_ai_api_key(cls, value: object) -> str | None:
+    def normalize_optional_s3_str(cls, value: object) -> str | None:
+        if value is None:
+            return None
+        text = str(value).strip()
+        return text or None
+
+    @field_validator("s3_secret_access_key", "ai_api_key", mode="before")
+    @classmethod
+    def normalize_optional_secret(cls, value: object) -> str | None:
         if value is None:
             return None
         if isinstance(value, SecretStr):
@@ -160,4 +178,6 @@ def get_settings() -> Settings:
             logger.warning("DEBUG is enabled in production; set DEBUG=false.")
         if "*" in settings.cors_origins:
             logger.warning("CORS_ORIGINS contains wildcard '*' in production.")
+        if settings.artifact_storage_backend == "s3" and not settings.s3_bucket:
+            logger.warning("ARTIFACT_STORAGE_BACKEND=s3 requires S3_BUCKET to be configured.")
     return settings

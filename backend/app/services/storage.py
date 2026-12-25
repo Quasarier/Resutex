@@ -1,4 +1,4 @@
-"""Artifact storage abstraction with strict path-traversal protection."""
+"""Artifact storage abstraction supporting LocalFileStorage (dev) and S3/R2 (prod)."""
 
 from __future__ import annotations
 
@@ -6,7 +6,9 @@ import os
 import re
 import tempfile
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
+
+from botocore.exceptions import ClientError
 
 from app.core.config import Settings, get_settings
 
@@ -38,6 +40,8 @@ class ArtifactStorage(Protocol):
 
     def delete(self, key: str) -> None: ...
 
+    def list_keys(self, prefix: str = "") -> list[str]: ...
+
 
 class LocalFileStorage:
     """Local filesystem artifact store using atomic temp-file replacement."""
@@ -59,6 +63,7 @@ class LocalFileStorage:
         try:
             with os.fdopen(fd, "wb") as handle:
                 handle.write(data)
+            os.chmod(tmp_name, 0o644)
             os.replace(tmp_name, target)
         except Exception:
             if os.path.exists(tmp_name):
@@ -78,7 +83,133 @@ class LocalFileStorage:
         if target.is_file():
             target.unlink()
 
+    def list_keys(self, prefix: str = "") -> list[str]:
+        if not self.base_dir.is_dir():
+            return []
+        clean_prefix = prefix.strip().lstrip("/")
+        results: list[str] = []
+        for path in self.base_dir.rglob("*"):
+            if not path.is_file() or path.name.startswith(".tmp_"):
+                continue
+            rel = path.relative_to(self.base_dir).as_posix()
+            if not clean_prefix or rel.startswith(clean_prefix):
+                results.append(rel)
+        return sorted(results)
+
+
+class S3ArtifactStorage:
+    """Private S3-compatible artifact storage (AWS S3, Cloudflare R2, MinIO)."""
+
+    def __init__(
+        self,
+        *,
+        bucket: str,
+        endpoint_url: str | None = None,
+        region: str = "auto",
+        access_key_id: str | None = None,
+        secret_access_key: str | None = None,
+        key_prefix: str = "",
+        client: Any | None = None,
+    ) -> None:
+        clean_bucket = bucket.strip()
+        if not clean_bucket:
+            raise ValueError("S3 bucket name must not be empty.")
+        self.bucket = clean_bucket
+        self.key_prefix = key_prefix.strip().strip("/")
+        if client is not None:
+            self._client = client
+        else:
+            import boto3
+
+            kwargs: dict[str, Any] = {"region_name": region or "auto"}
+            if endpoint_url:
+                kwargs["endpoint_url"] = endpoint_url
+            if access_key_id and secret_access_key:
+                kwargs["aws_access_key_id"] = access_key_id
+                kwargs["aws_secret_access_key"] = secret_access_key
+            self._client = boto3.client("s3", **kwargs)
+
+    def _object_key(self, key: str) -> str:
+        safe_key = validate_storage_key(key)
+        if self.key_prefix:
+            return f"{self.key_prefix}/{safe_key}"
+        return safe_key
+
+    def _strip_prefix(self, object_key: str) -> str:
+        if self.key_prefix:
+            prefix = f"{self.key_prefix}/"
+            if object_key.startswith(prefix):
+                return object_key[len(prefix) :]
+        return object_key
+
+    def put_bytes(self, key: str, data: bytes) -> None:
+        obj_key = self._object_key(key)
+        self._client.put_object(
+            Bucket=self.bucket,
+            Key=obj_key,
+            Body=data,
+            ContentType="application/pdf",
+            ACL="private",
+        )
+
+    def get_bytes(self, key: str) -> bytes:
+        obj_key = self._object_key(key)
+        resp = self._client.get_object(Bucket=self.bucket, Key=obj_key)
+        body = resp["Body"]
+        return bytes(body.read())
+
+    def exists(self, key: str) -> bool:
+        obj_key = self._object_key(key)
+        try:
+            self._client.head_object(Bucket=self.bucket, Key=obj_key)
+            return True
+        except ClientError as exc:
+            code = str(exc.response.get("Error", {}).get("Code", ""))
+            if code in {"404", "NoSuchKey", "NotFound"}:
+                return False
+            raise
+
+    def delete(self, key: str) -> None:
+        obj_key = self._object_key(key)
+        self._client.delete_object(Bucket=self.bucket, Key=obj_key)
+
+    def list_keys(self, prefix: str = "") -> list[str]:
+        clean_prefix = prefix.strip().lstrip("/")
+        full_prefix = f"{self.key_prefix}/{clean_prefix}" if self.key_prefix else clean_prefix
+        keys: list[str] = []
+        continuation: str | None = None
+        while True:
+            params: dict[str, Any] = {"Bucket": self.bucket, "Prefix": full_prefix}
+            if continuation:
+                params["ContinuationToken"] = continuation
+            resp = self._client.list_objects_v2(**params)
+            for item in resp.get("Contents", []):
+                raw_key = item.get("Key")
+                if isinstance(raw_key, str):
+                    keys.append(self._strip_prefix(raw_key))
+            if not resp.get("IsTruncated"):
+                break
+            continuation = resp.get("NextContinuationToken")
+            if not continuation:
+                break
+        return sorted(keys)
+
 
 def get_artifact_storage(settings: Settings | None = None) -> ArtifactStorage:
     cfg = settings or get_settings()
+    if cfg.artifact_storage_backend == "s3":
+        if not cfg.s3_bucket:
+            raise ValueError("ARTIFACT_STORAGE_BACKEND=s3 requires S3_BUCKET to be set.")
+        return S3ArtifactStorage(
+            bucket=cfg.s3_bucket,
+            endpoint_url=cfg.s3_endpoint_url,
+            region=cfg.s3_region,
+            access_key_id=cfg.s3_access_key_id,
+            secret_access_key=(
+                cfg.s3_secret_access_key.get_secret_value()
+                if cfg.s3_secret_access_key is not None
+                else None
+            ),
+            key_prefix=cfg.s3_key_prefix,
+        )
     return LocalFileStorage(cfg.artifact_storage_dir)

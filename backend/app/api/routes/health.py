@@ -38,8 +38,11 @@ async def readiness_check(response: Response) -> ReadinessResponse:
     settings = get_settings()
     db_ok, _ = await check_database_health()
     redis_ok = await get_render_queue_client(settings).ping()
-    storage_path = Path(settings.artifact_storage_dir)
-    storage_ok = storage_path.exists() or settings.app_env.lower() != "production"
+    if settings.artifact_storage_backend == "s3":
+        storage_ok = bool(settings.s3_bucket)
+    else:
+        storage_path = Path(settings.artifact_storage_dir)
+        storage_ok = storage_path.exists() or settings.app_env.lower() != "production"
 
     all_ok = db_ok and redis_ok and storage_ok
     if not all_ok:
