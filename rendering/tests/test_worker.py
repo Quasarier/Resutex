@@ -19,9 +19,11 @@ from resutex_render.schemas import (
 )
 from resutex_render.worker import (
     normalize_asyncpg_dsn,
+    persist_artifact,
     recover_interrupted_jobs,
     render_resume_job,
     write_artifact_atomically,
+    write_artifact_to_s3,
 )
 
 SHARED_FIXTURES = Path(__file__).resolve().parents[2] / "shared" / "fixtures"
@@ -246,3 +248,48 @@ def test_worker_skips_cancelled_and_recovers_interrupted_jobs(tmp_path: Path) ->
     assert state["jobs"][stuck_id]["status"] == "queued"
     assert fake_redis.enqueued == [str(stuck_id)]
     assert state["jobs"][exhausted_id]["status"] == "failed"
+
+
+def test_persist_artifact_s3_and_local(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[dict[str, Any]] = []
+
+    class _FakeS3Client:
+        def put_object(self, **kwargs: Any) -> None:
+            calls.append(kwargs)
+
+    fake_s3 = _FakeS3Client()
+    write_artifact_to_s3(
+        "renders/user1/hash1.pdf",
+        b"%PDF-1.4\nbody",
+        bucket="resutex-prod-artifacts",
+        key_prefix="env/prod",
+        client=fake_s3,
+    )
+    assert len(calls) == 1
+    assert calls[0]["Bucket"] == "resutex-prod-artifacts"
+    assert calls[0]["Key"] == "env/prod/renders/user1/hash1.pdf"
+    assert calls[0]["ACL"] == "private"
+    assert calls[0]["ContentType"] == "application/pdf"
+    assert calls[0]["Body"] == b"%PDF-1.4\nbody"
+
+    with pytest.raises(ValueError):
+        write_artifact_to_s3("../escape.pdf", b"x", bucket="b", client=fake_s3)
+
+    # Dispatch via env var: local mode
+    monkeypatch.setenv("ARTIFACT_STORAGE_BACKEND", "local")
+    persist_artifact(tmp_path, "renders/u/local.pdf", b"%PDF-local", s3_client=fake_s3)
+    assert (tmp_path / "renders" / "u" / "local.pdf").read_bytes() == b"%PDF-local"
+    assert len(calls) == 1
+
+    # Dispatch via env var: s3 mode requires S3_BUCKET
+    monkeypatch.setenv("ARTIFACT_STORAGE_BACKEND", "s3")
+    monkeypatch.delenv("S3_BUCKET", raising=False)
+    with pytest.raises(ValueError, match="S3_BUCKET"):
+        persist_artifact(tmp_path, "renders/u/s3.pdf", b"%PDF-s3", s3_client=fake_s3)
+
+    monkeypatch.setenv("S3_BUCKET", "resutex-prod-artifacts")
+    monkeypatch.setenv("S3_KEY_PREFIX", "prod")
+    persist_artifact(tmp_path, "renders/u/s3.pdf", b"%PDF-s3", s3_client=fake_s3)
+    assert len(calls) == 2
+    assert calls[1]["Key"] == "prod/renders/u/s3.pdf"
+    assert calls[1]["ACL"] == "private"
