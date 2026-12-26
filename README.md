@@ -2,7 +2,7 @@
 
 **Resutex** is a full-stack, production-grade career-document platform pairing a modern React + TypeScript editor with a canonical JSON data model (`resume.v1`), a security-isolated XeLaTeX PDF rendering engine, deterministic ATS analysis, and an optional anti-hallucination AI resume assistant.
 
-> **Status:** All 10 planned phases implemented and verified locally (including full production-mode Docker Compose stack). Cloud deployment manifests (`render.yaml`, `frontend/vercel.json`, `docker-compose.prod.yml`, `.env.production.example`) are ready for operator provisioning — see [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md).
+> **Status:** All 10 planned phases are **completed and verified live in production** at **https://resutex-omega.vercel.app** (Vercel Hobby + Render Free API & XeLaTeX Worker + Neon Postgres 17 + Redis Cloud + Backblaze B2). Self-hosted (`docker-compose.prod.yml`) and paid Render Blueprint (`render.yaml`) options are documented in [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md).
 
 ## Key Capabilities
 

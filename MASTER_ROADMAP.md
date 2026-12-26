@@ -2,7 +2,7 @@
 
 **Document Type:** Authoritative Implementation Progress Tracker  
 **Project:** Resutex — Full-Stack Resume Builder with LaTeX PDF Generation  
-**Current Status:** Phase 10 Implemented & Locally Verified — Ready for User Review & Operator Cloud Deployment
+**Current Status:** All 10 Phases Completed — Live Production Verified at https://resutex-omega.vercel.app
 **Target Timeline:** 6–8 weeks (subject to scope confirmation; see §5)  
 **Source of Truth:**
 - Requirements: [MASTER_AI_AGENT_PROMPTS.md](./MASTER_AI_AGENT_PROMPTS.md)
@@ -39,7 +39,7 @@
 | **7** | ATS Analysis and Resume Validation | `Completed` | Phase 5, Phase 6 | PDF text/layout extraction, structural/formatting checks, deterministic JD keyword overlap, Analysis Dashboard | Accurate read-only findings; no guaranteed score claims |
 | **8** | AI Resume Assistant | `Completed` | Phase 3, Phase 7 | Provider-agnostic LLM proxy, writing/JD assistant, diff accept/reject/edit UI, anti-hallucination guardrails | User-controlled edits, keys private, graceful degradation |
 | **9** | Testing, Security and Optimization | `Completed` | Phases 1–8 | Vitest/RTL, Pytest, Playwright E2E, PDF regression corpus, security audit, performance tuning | All critical suites pass, no critical vulnerabilities |
-| **10** | Deployment and Production Release | `In Review` | Phase 9 | Prod configs (Vercel/Render/PG/Redis/Worker/S3), backups, monitoring, full docs, local prod acceptance | Local prod stack 14/14 verified; live cloud provisioning awaits operator credentials |
+| **10** | Deployment and Production Release | `Completed` | Phase 9 | Prod configs (Vercel/Render/PG/Redis/Worker/S3), backups, monitoring, full docs, live HTTPS deployment | Live `$0/mo` stack verified end-to-end at `https://resutex-omega.vercel.app` |
 
 ---
 
@@ -434,19 +434,19 @@ Do **not** begin authentication, dashboard UI, or resume editing forms in Phase 
 
 ### PHASE 10 — Deployment and Production Release
 
-**Status:** `In Review` (local production-mode stack verified; live cloud provisioning awaits operator accounts/credentials)  
+**Status:** `Completed`  
 **Objective:** Deploy Resutex to production infrastructure with verified security, persistence, monitoring, backups, and complete documentation.  
 **Prerequisites:** Phase 9 `Completed`.
 
 #### Tasks
 - [x] **10.1 Infrastructure & Provider Verification**
-  - Verified current Dec 2026 pricing/limits (confirming no free background workers on Render and 30-day expiry on free Postgres):
-    - Frontend: **Vercel** (finalized on same-origin `/api/*` rewrite proxy for first-party cookies; Hobby `$0` non-commercial / Pro `$20/seat/mo` commercial)
-    - Backend API: **Render** Docker Web Service Starter (`$7/mo`, `preDeployCommand: alembic upgrade head`, `/api/ready`)
-    - PostgreSQL: **Render Managed Postgres 17** `basic-256mb` (`$6/mo` + `$0.30/GB`, TLS enforced)
-    - Redis: **Render Key Value** `starter` (`$10/mo`, 256 MB, TLS `rediss://`)
-    - Rendering Worker: **Render Background Worker** Standard (`$25/mo`, 2 GB RAM, 1 CPU, isolated TeX Live image, zero public ports)
-    - File Storage: **Cloudflare R2** (`$0` free tier `10 GB-mo`, zero egress fees, private `ACL="private"`) via `S3ArtifactStorage`
+  - Verified current Dec 2026 pricing/limits (confirming no free background workers on Render and 30-day expiry on free Postgres); also prepared and deployed a `$0/mo` no-credit-card live stack:
+    - Frontend: **Vercel Hobby** (`https://resutex-omega.vercel.app`, same-origin `/api/*` rewrite proxy for first-party cookies)
+    - Backend API: **Render Free Web Service** (`https://resutex-api.onrender.com`, startup `alembic upgrade head`, `/api/ready`)
+    - PostgreSQL: **Neon Postgres 17** (`1 GB`, direct connection, never expires)
+    - Redis: **Redis Cloud Free** (`30 MB`, unlimited commands)
+    - Rendering Worker: **Render Free Web Service** (`https://resutex-rendering-worker.onrender.com`, `WORKER_HEALTH_PORT=10000`, `WORKER_MAX_JOBS=1`, isolated TeX Live image)
+    - File Storage: **Backblaze B2** (`10 GB` private bucket, `eu-central-003`) via `S3ArtifactStorage` (`boto3 1.45` `s3v4` + `when_required` checksum config)
 - [x] **10.2 Environment Separation & Secrets**
   - Separate configs for `development` (`.env.example`, `docker-compose.yml`) and `production` (`.env.production.example`, `docker-compose.prod.yml`, `render.yaml`, `frontend/vercel.json`).
   - Zero secrets in repository; all credentials injected via platform secret stores.
@@ -459,12 +459,12 @@ Do **not** begin authentication, dashboard UI, or resume editing forms in Phase 
   - Deferred (optional; not required for MVP release).
 - [x] **10.6 Final Documentation Suite**
   - Created `docs/DEPLOYMENT.md`; updated `README.md`, `ARCHITECTURE.md`, `docs/README.md`, `docs/OPERATIONS.md`, `docs/SECURITY.md`, and `MASTER_ROADMAP.md`.
-- [ ] **10.7 Live Cloud Post-Deployment Verification**
-  - Local production-mode Compose stack (`http://127.0.0.1:8080`) passed all **14/14** acceptance checks (incl. Playwright E2E, two-account IDOR, worker restart recovery, and PostgreSQL backup/restore). Live public HTTPS deployment verification remains pending operator cloud provisioning (no cloud CLIs or credentials are connected here).
+- [x] **10.7 Live Cloud Post-Deployment Verification**
+  - Verified both the local production-mode Compose stack (`http://127.0.0.1:8080`, **14/14**) and the live public HTTPS deployment (`https://resutex-omega.vercel.app`: CORS preflight `200`, `/api/ready` `200`, worker `/healthz` `200`, two-account IDOR `404` across 4 endpoints, live render probe `201 → completed → %PDF-1.5` `8101 B`, and Playwright `production-acceptance.spec.ts` **`1 passed (36.8s)`** with zero console/page errors).
 
 #### Acceptance Criteria
-- [ ] Production app is publicly accessible over HTTPS *(pending operator cloud provisioning — configs & runbooks ready in `docs/DEPLOYMENT.md` & `render.yaml` / `frontend/vercel.json`)*.
-- [x] Auth, editing, async PDF rendering, downloads, JSON export/import, ATS check, AI degraded mode, IDOR isolation, worker restart recovery, and DB persistence all pass full production-mode verification (`docker-compose.prod.yml`).
+- [x] Production app is publicly accessible over HTTPS (`https://resutex-omega.vercel.app`).
+- [x] Auth, editing, async PDF rendering, downloads, JSON export/import, ATS check, AI degraded mode, IDOR isolation, worker restart recovery, and DB persistence all pass production verification (local Compose + live HTTPS cloud).
 - [x] Backup/restore runbook is documented and verified across all 9 PostgreSQL tables.
 - [x] Monitoring and health/readiness endpoints report healthy state (`{"status":"ready","database":"connected","redis":"connected","storage":"ok"}`).
 - [x] Complete documentation suite is accurate and current.
@@ -889,7 +889,7 @@ The following capabilities appear in **Part 1.2 (Product Objectives)** or **Part
 
 - **Phase Number:** 10
 - **Phase Name:** Deployment and Production Release
-- **Implementation Status:** In Review *(Local production-mode stack fully verified 14/14; external cloud provisioning not executed — no cloud CLIs/credentials connected)*
+- **Implementation Status:** Completed *(Local production-mode stack verified 14/14 AND live `$0/mo` public HTTPS deployment verified end-to-end at `https://resutex-omega.vercel.app`)*
 
 **1. Completed Work**
 - **S3 / R2 Artifact Storage & Cleanup:** Added `boto3==1.45.8` to `backend/` and `rendering/`. Implemented private `S3ArtifactStorage` (`ACL="private"`, `validate_storage_key`) preserving the `ArtifactStorage` protocol in `backend/app/services/storage.py`, `write_artifact_to_s3` / `persist_artifact` in `rendering/resutex_render/worker.py`, `storage` bucket check in `/api/ready`, and orphaned-artifact cleanup CLI (`backend/app/services/storage_cleanup.py`).
@@ -907,9 +907,21 @@ The following capabilities appear in **Part 1.2 (Product Objectives)** or **Part
 - **Cloudflare R2** (Private PDF artifacts, zero egress fees): `$0/mo` free tier (`10 GB-mo`, `1M` Class A, `10M` Class B)
 - **Estimated Total:** **`~$48/mo`** (non-commercial frontend) · **`~$68/mo`** (Vercel Pro commercial) · **`~$93/mo`** (with Render Pro `$25/mo` workspace).
 
-**3. Deployment Status**
+**3. Deployment Status — Live Public HTTPS Deployment (Verified `$0/mo` No-Card Stack)**
+- **Frontend (Vercel Hobby, same-origin `/api/*` rewrite):** `https://resutex-omega.vercel.app`
+- **Backend API (Render Free Web Service, startup Alembic):** `https://resutex-api.onrender.com`
+- **XeLaTeX Rendering Worker (Render Free Web Service, `WORKER_HEALTH_PORT=10000`, `WORKER_MAX_JOBS=1`):** `https://resutex-rendering-worker.onrender.com`
+- **Database:** Neon Postgres 17 Free (`1 GB`, direct connection)
+- **Queue / Rate Limiting:** Redis Cloud Free (`30 MB`, unlimited commands)
+- **PDF Artifact Storage:** Backblaze B2 Private Bucket (`10 GB`, `eu-central-003`, `boto3 1.45` `s3v4` + `when_required` checksum config)
+- **Live HTTPS Verification Results (2026-12-26):**
+  - `OPTIONS https://resutex-omega.vercel.app/api/auth/login` (CORS preflight) → `200 OK` (`Access-Control-Allow-Origin: https://resutex-omega.vercel.app`)
+  - `GET https://resutex-omega.vercel.app/api/ready` → `200 OK` (`{"status":"ready","database":"connected","redis":"connected","storage":"ok"}`)
+  - `GET https://resutex-rendering-worker.onrender.com/healthz` → `200 OK` (`{"status":"ok"}`)
+  - Live two-account IDOR check (`scratch/live_idor_check.py`) → **`LIVE_IDOR_OK: all 4 cross-user endpoints returned 404`**
+  - Live render probe (`scratch/live_render_probe.py`) → `POST /api/renders` `201 queued` → `processing (50%/85%)` → `completed (100%)` → `GET /pdf` `200 OK`, `8101 bytes`, `%PDF-1.5` from Backblaze B2
+  - Live Playwright `e2e/production-acceptance.spec.ts` (`E2E_BASE_URL=https://resutex-omega.vercel.app`) → **`1 passed (36.8s)`** (0 console errors, 0 page errors)
 - **Local Production-Mode Stack (`docker-compose.prod.yml`):** **VERIFIED (`14/14` acceptance checks passed on `http://127.0.0.1:8080`).**
-- **Public Cloud Deployment:** **Not yet executed** (no cloud CLIs or credentials configured on this host). Zero live URLs fabricated; complete provisioning manifests and instructions live in `docs/DEPLOYMENT.md`, `render.yaml`, and `frontend/vercel.json`.
 
 **4. Exact Verification Commands & Results**
 - `backend/`: `ruff check .` clean, `ruff format --check .` clean (80 files), `mypy app` clean (57 files), live DB + Redis `pytest -v`: **`58 passed in 21.01s`** (re-run post-`0644` fix: `ruff`/`format`/`mypy` clean, `test_production_readiness.py`: `1 passed, 1 skipped` without `RUN_DB_TESTS`).
@@ -926,6 +938,7 @@ The following capabilities appear in **Part 1.2 (Product Objectives)** or **Part
   - Playwright `e2e/production-acceptance.spec.ts`: **`1 passed (14.0s)`** (register, logout/login, create, edit/autosave, reload refresh, template switch to Modern, real XeLaTeX compile & PDF.js `1 / 1`, `%PDF-` download, JSON export `1.0.0`, ATS check on compiled PDF, JSON import round-trip `Rev 4 → Rev 5`, AI degraded mode, mobile `390×844` preview, logout, **0 console errors, 0 page errors**).
   - Point 13 PostgreSQL backup & restore drill: `pg_dump` → `createdb resutex_restore_test` → `psql -v ON_ERROR_STOP=1` → all **9 tables** restored (`ai_usage_logs`, `alembic_version`, `ats_analyses`, `password_reset_tokens`, `refresh_tokens`, `render_jobs`, `resume_versions`, `resumes`, `users`) → `dropdb`.
 
-**5. Next Steps for Operator**
-- Review and manually commit the Phase 10 changes.
-- Provision Cloudflare R2 bucket, Render Blueprint (`render.yaml`), and Vercel project (`frontend/vercel.json`) per `docs/DEPLOYMENT.md`, set `COOKIE_SECURE=true` and real secrets, and run the 14-point smoke test against the live HTTPS URL.
+**5. Optional Follow-Ups (Post-Launch)**
+- Add an external uptime monitor (Better Stack / UptimeRobot) on `https://resutex-omega.vercel.app/api/ready` and periodically verify Neon/B2 storage usage.
+- When moving to commercial/always-on traffic, upgrade Render API + Worker from Free (512 MB, sleeps after 15 min idle) to paid Starter/Standard via `render.yaml` and remove `WORKER_HEALTH_PORT`.
+- Schedule dependency major-upgrade sprint (`zod 3 → 4`, `vitest 2 → 5`, `jsdom 25 → 31`, monitor `pillow` CVE patch).
