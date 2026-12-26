@@ -145,6 +145,15 @@ def test_normalize_asyncpg_dsn_and_atomic_write(tmp_path: Path) -> None:
     assert (
         normalize_asyncpg_dsn("postgresql+asyncpg://u:p@h:5432/db") == "postgresql://u:p@h:5432/db"
     )
+    assert normalize_asyncpg_dsn("postgres://u:p@h:5432/db") == "postgresql://u:p@h:5432/db"
+    assert (
+        normalize_asyncpg_dsn("postgresql+asyncpg://u:p@h:5432/db?ssl=require")
+        == "postgresql://u:p@h:5432/db?sslmode=require"
+    )
+    assert (
+        normalize_asyncpg_dsn("postgresql://u:p@h:5432/db?sslmode=require")
+        == "postgresql://u:p@h:5432/db?sslmode=require"
+    )
     write_artifact_atomically(tmp_path, "renders/u/h.pdf", b"%PDF-1.4")
     assert (tmp_path / "renders" / "u" / "h.pdf").read_bytes() == b"%PDF-1.4"
     with pytest.raises(ValueError):

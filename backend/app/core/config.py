@@ -2,6 +2,7 @@ import logging
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -111,6 +112,28 @@ class Settings(BaseSettings):
     ai_daily_user_quota: int = Field(default=50, ge=1, le=10000, alias="AI_DAILY_USER_QUOTA")
 
     shared_dir_override: str | None = Field(default=None, alias="SHARED_DIR")
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def normalize_database_url(cls, value: object) -> object:
+        """Normalize postgres:// / postgresql:// URLs and sslmode for SQLAlchemy asyncpg."""
+        if not isinstance(value, str):
+            return value
+        text = value.strip()
+        if text.startswith("postgres://"):
+            text = "postgresql+asyncpg://" + text[len("postgres://") :]
+        elif text.startswith("postgresql://"):
+            text = "postgresql+asyncpg://" + text[len("postgresql://") :]
+
+        parts = urlsplit(text)
+        if not parts.query:
+            return text
+        params = parse_qsl(parts.query, keep_blank_values=True)
+        keys = {k for k, _ in params}
+        if "sslmode" in keys and "ssl" not in keys:
+            renamed = [("ssl" if k == "sslmode" else k, v) for k, v in params]
+            return urlunsplit(parts._replace(query=urlencode(renamed)))
+        return text
 
     @field_validator("s3_bucket", "s3_endpoint_url", "s3_access_key_id", mode="before")
     @classmethod

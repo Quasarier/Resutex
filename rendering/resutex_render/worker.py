@@ -13,6 +13,7 @@ import tempfile
 import uuid
 from pathlib import Path
 from typing import Any, ClassVar
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import asyncpg
 from arq import Retry
@@ -39,10 +40,22 @@ _RETRYABLE_ERROR_CODES = frozenset(
 
 
 def normalize_asyncpg_dsn(dsn: str) -> str:
-    """Convert SQLAlchemy postgresql+asyncpg:// DSN into raw asyncpg postgresql:// DSN."""
-    if dsn.startswith("postgresql+asyncpg://"):
-        return "postgresql://" + dsn[len("postgresql+asyncpg://") :]
-    return dsn
+    """Convert SQLAlchemy/Render postgres URLs and ssl query param for raw asyncpg."""
+    text = dsn.strip()
+    if text.startswith("postgresql+asyncpg://"):
+        text = "postgresql://" + text[len("postgresql+asyncpg://") :]
+    elif text.startswith("postgres://"):
+        text = "postgresql://" + text[len("postgres://") :]
+
+    parts = urlsplit(text)
+    if not parts.query:
+        return text
+    params = parse_qsl(parts.query, keep_blank_values=True)
+    keys = {k for k, _ in params}
+    if "ssl" in keys and "sslmode" not in keys:
+        renamed = [("sslmode" if k == "ssl" else k, v) for k, v in params]
+        return urlunsplit(parts._replace(query=urlencode(renamed)))
+    return text
 
 
 def _parse_json_object(value: Any) -> dict[str, Any]:
