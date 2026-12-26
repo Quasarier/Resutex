@@ -122,8 +122,19 @@ def write_artifact_to_s3(
     s3 = client
     if s3 is None:
         import boto3
+        from botocore.config import Config
 
-        kwargs: dict[str, Any] = {"region_name": region or "auto"}
+        config_kwargs: dict[str, Any] = {
+            "signature_version": "s3v4",
+            "request_checksum_calculation": "when_required",
+            "response_checksum_validation": "when_required",
+        }
+        if endpoint_url:
+            config_kwargs["s3"] = {"addressing_style": "path"}
+        kwargs: dict[str, Any] = {
+            "region_name": region or "auto",
+            "config": Config(**config_kwargs),
+        }
         if endpoint_url:
             kwargs["endpoint_url"] = endpoint_url
         if access_key_id and secret_access_key:
@@ -136,7 +147,6 @@ def write_artifact_to_s3(
         Key=obj_key,
         Body=data,
         ContentType="application/pdf",
-        ACL="private",
     )
 
 

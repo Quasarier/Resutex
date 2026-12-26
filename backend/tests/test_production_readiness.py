@@ -30,7 +30,7 @@ class _FakeS3Body:
 class _FakeS3Client:
     def __init__(self) -> None:
         self.objects: dict[str, bytes] = {}
-        self.acls: dict[str, str] = {}
+        self.content_types: dict[str, str] = {}
 
     def put_object(
         self,
@@ -39,11 +39,10 @@ class _FakeS3Client:
         Key: str,  # noqa: N803
         Body: bytes,  # noqa: N803
         ContentType: str,  # noqa: N803
-        ACL: str,  # noqa: N803
     ) -> None:
-        _ = (Bucket, ContentType)
+        _ = Bucket
         self.objects[Key] = Body
-        self.acls[Key] = ACL
+        self.content_types[Key] = ContentType
 
     def get_object(self, *, Bucket: str, Key: str) -> dict[str, object]:  # noqa: N803
         _ = Bucket
@@ -82,7 +81,7 @@ def test_s3_artifact_storage_and_config_validation() -> None:
     )
 
     storage.put_bytes("renders/u1/abc.pdf", b"%PDF-1.4\ntest")
-    assert fake_s3.acls["prod-prefix/renders/u1/abc.pdf"] == "private"
+    assert fake_s3.content_types["prod-prefix/renders/u1/abc.pdf"] == "application/pdf"
     assert storage.exists("renders/u1/abc.pdf") is True
     assert storage.exists("renders/u1/missing.pdf") is False
     assert storage.get_bytes("renders/u1/abc.pdf") == b"%PDF-1.4\ntest"
@@ -102,11 +101,18 @@ def test_s3_artifact_storage_and_config_validation() -> None:
     valid_s3 = Settings(
         artifact_storage_backend="s3",
         s3_bucket="my-bucket",
-        s3_endpoint_url="https://r2.example.com",
+        s3_endpoint_url="https://s3.us-west-004.backblazeb2.com",
+        s3_region="us-west-004",
         s3_access_key_id="key",
         s3_secret_access_key=SecretStr("secret"),
     )
-    assert isinstance(get_artifact_storage(valid_s3), S3ArtifactStorage)
+    real_storage = get_artifact_storage(valid_s3)
+    assert isinstance(real_storage, S3ArtifactStorage)
+    client_cfg = real_storage._client._client_config
+    assert client_cfg.signature_version == "s3v4"
+    assert client_cfg.request_checksum_calculation == "when_required"
+    assert client_cfg.response_checksum_validation == "when_required"
+    assert client_cfg.s3 == {"addressing_style": "path"}
 
 
 @pytest.mark.usefixtures("db_clean")

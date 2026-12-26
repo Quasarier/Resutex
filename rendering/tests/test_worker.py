@@ -277,7 +277,7 @@ def test_persist_artifact_s3_and_local(tmp_path: Path, monkeypatch: pytest.Monke
     assert len(calls) == 1
     assert calls[0]["Bucket"] == "resutex-prod-artifacts"
     assert calls[0]["Key"] == "env/prod/renders/user1/hash1.pdf"
-    assert calls[0]["ACL"] == "private"
+    assert "ACL" not in calls[0]
     assert calls[0]["ContentType"] == "application/pdf"
     assert calls[0]["Body"] == b"%PDF-1.4\nbody"
 
@@ -301,4 +301,5 @@ def test_persist_artifact_s3_and_local(tmp_path: Path, monkeypatch: pytest.Monke
     persist_artifact(tmp_path, "renders/u/s3.pdf", b"%PDF-s3", s3_client=fake_s3)
     assert len(calls) == 2
     assert calls[1]["Key"] == "prod/renders/u/s3.pdf"
-    assert calls[1]["ACL"] == "private"
+    assert "ACL" not in calls[1]
+    assert calls[1]["ContentType"] == "application/pdf"
