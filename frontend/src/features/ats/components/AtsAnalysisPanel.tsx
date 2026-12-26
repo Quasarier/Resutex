@@ -273,7 +273,7 @@ export function AtsAnalysisPanel({
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-7 bg-white text-xs"
+                className="h-7 bg-background text-xs"
                 onClick={() => void handleRunAnalysis()}
                 disabled={running}
               >
@@ -375,7 +375,7 @@ export function AtsAnalysisPanel({
                       ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
                       : pdf.status === 'stale_pdf_analyzed'
                         ? 'border-amber-200 bg-amber-50 text-amber-800'
-                        : 'border-slate-200 bg-slate-50 text-slate-700',
+                        : 'border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200',
                   )}
                 >
                   {pdf.status === 'analyzed'

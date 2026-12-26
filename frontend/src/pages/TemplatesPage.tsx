@@ -137,7 +137,7 @@ export function TemplatesPage() {
                   Use {previewing.name}
                 </Button>
               </div>
-              <div className="max-h-[60vh] overflow-auto rounded-lg border bg-slate-100 p-4">
+              <div className="max-h-[60vh] overflow-auto rounded-lg border bg-slate-100 p-4 dark:bg-slate-900/80">
                 <TemplateRenderer
                   content={SAMPLE_PREVIEW_CONTENT}
                   design={previewing.defaultDesign}

@@ -74,7 +74,7 @@ export function PreviewWorkspacePane({
         ) : (
           <Suspense
             fallback={
-              <div className="flex min-h-[520px] items-center justify-center gap-2 rounded-lg border bg-slate-100/80 text-sm text-muted-foreground">
+              <div className="flex min-h-[520px] items-center justify-center gap-2 rounded-lg border bg-slate-100/80 text-sm text-muted-foreground dark:bg-slate-900/70">
                 <Loader2 className="h-4 w-4 animate-spin text-primary" aria-hidden="true" />
                 Loading PDF viewer…
               </div>

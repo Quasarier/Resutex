@@ -14,7 +14,7 @@ export function TemplatePreviewThumbnail({
 }: TemplatePreviewThumbnailProps) {
   return (
     <div
-      className={`relative w-full overflow-hidden rounded-md border bg-slate-100 ${heightClass}`}
+      className={`relative w-full overflow-hidden rounded-md border bg-slate-100 dark:bg-slate-900/80 ${heightClass}`}
       aria-hidden="true"
     >
       <div

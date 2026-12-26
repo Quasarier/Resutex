@@ -17,6 +17,7 @@ import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { Button } from '@/components/ui/button';
+import { ThemeToggleSlider } from '@/components/ui/ThemeToggleSlider';
 import { logoutAccount } from '@/features/auth/api';
 import { CreateResumeDialog } from '@/features/dashboard/CreateResumeDialog';
 import { cn } from '@/lib/utils';
@@ -198,10 +199,13 @@ export function WorkspaceLayout({ children }: WorkspaceLayoutProps) {
               )}
             </button>
           </div>
-          <Button size="sm" onClick={() => setCreateOpen(true)}>
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            New Resume
-          </Button>
+          <div className="flex items-center gap-3">
+            <ThemeToggleSlider />
+            <Button size="sm" onClick={() => setCreateOpen(true)}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              New Resume
+            </Button>
+          </div>
         </header>
 
         <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 outline-none sm:px-6">

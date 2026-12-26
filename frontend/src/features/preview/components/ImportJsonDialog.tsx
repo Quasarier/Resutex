@@ -247,31 +247,31 @@ export function ImportJsonDialog({
           )}
 
           {preview && (
-            <div className="space-y-2 rounded-md border border-emerald-200 bg-emerald-50/60 p-3 text-xs">
+            <div className="space-y-2 rounded-md border border-emerald-200 bg-emerald-50/60 p-3 text-xs dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-semibold text-emerald-900">Ready to import</span>
+                <span className="font-semibold text-emerald-900 dark:text-emerald-200">Ready to import</span>
                 <div className="flex gap-1.5">
                   <Badge variant="outline">Schema v{preview.schemaVersion}</Badge>
                   <Badge variant="secondary">{preview.templateId}</Badge>
                 </div>
               </div>
-              <p className="text-emerald-900">
+              <p className="text-emerald-900 dark:text-emerald-100">
                 Candidate: <strong>{preview.fullName}</strong>
               </p>
               {preview.sectionCounts.length > 0 && (
-                <p className="text-emerald-800">
+                <p className="text-emerald-800 dark:text-emerald-200">
                   Sections:{' '}
                   {preview.sectionCounts.map((s) => `${s.label} (${s.count})`).join(', ')}
                 </p>
               )}
               <div className="pt-1">
-                <label className="mb-1 block font-medium text-emerald-900">
+                <label className="mb-1 block font-medium text-emerald-900 dark:text-emerald-200">
                   Title (when importing as new)
                 </label>
                 <Input
                   value={titleOverride}
                   onChange={(e) => setTitleOverride(e.target.value)}
-                  className="h-8 bg-white text-xs"
+                  className="h-8 bg-background text-xs"
                 />
               </div>
             </div>

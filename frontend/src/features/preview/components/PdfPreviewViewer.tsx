@@ -207,7 +207,7 @@ export function PdfPreviewViewer({
   };
 
   return (
-    <div className="flex h-full flex-col rounded-lg border bg-slate-100/80">
+    <div className="flex h-full flex-col rounded-lg border bg-slate-100/80 dark:bg-slate-900/70">
       {/* Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-card px-3 py-2">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -437,10 +437,10 @@ export function PdfPreviewViewer({
             />
           </div>
         ) : (
-          <div className="mx-auto flex min-h-[460px] max-w-md flex-col items-center justify-center gap-3 rounded-sm border bg-white p-8 text-center shadow-sm">
-            <FileText className="h-9 w-9 text-slate-400" aria-hidden="true" />
+          <div className="mx-auto flex min-h-[460px] max-w-md flex-col items-center justify-center gap-3 rounded-sm border bg-card p-8 text-center shadow-sm">
+            <FileText className="h-9 w-9 text-muted-foreground" aria-hidden="true" />
             <div>
-              <p className="text-sm font-semibold text-slate-800">
+              <p className="text-sm font-semibold text-foreground">
                 No compiled PDF yet
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
@@ -471,7 +471,7 @@ export function PdfPreviewViewer({
               {numPages > 0 ? ` · Page ${pageNumber} of ${numPages}` : ''}
             </DialogDescription>
           </DialogHeader>
-          <div className="flex justify-center rounded bg-slate-100 p-4">
+          <div className="flex justify-center rounded bg-slate-100 p-4 dark:bg-slate-900">
             <canvas ref={fullscreenCanvasRef} className="bg-white shadow" />
           </div>
         </DialogContent>

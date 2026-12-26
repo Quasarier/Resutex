@@ -94,7 +94,7 @@ export function TemplateGalleryDialog({
                 </Button>
               </div>
             </div>
-            <div className="max-h-[60vh] overflow-auto rounded-lg border bg-slate-100 p-4">
+            <div className="max-h-[60vh] overflow-auto rounded-lg border bg-slate-100 p-4 dark:bg-slate-900/80">
               <TemplateRenderer
                 content={previewContent}
                 design={applyTemplateSelection(currentDesign, previewing)}

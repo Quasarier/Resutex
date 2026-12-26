@@ -23,7 +23,7 @@ export const ResumeDraftPreview = memo(function ResumeDraftPreview({
   const empty = !hasAnyVisibleContent(content, normalizedDesign);
 
   return (
-    <div className="flex h-full flex-col rounded-lg border bg-slate-100/80">
+    <div className="flex h-full flex-col rounded-lg border bg-slate-100/80 dark:bg-slate-900/70">
       <div className="flex items-center justify-between border-b bg-card px-3 py-2">
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="secondary">Draft Preview</Badge>
