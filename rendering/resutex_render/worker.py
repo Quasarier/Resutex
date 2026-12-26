@@ -6,6 +6,7 @@ Zero FastAPI or backend imports: invokes Phase 5 RenderingEngine directly.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import logging
 import os
@@ -184,6 +185,68 @@ def _get_timeout_seconds() -> float:
         return max(5.0, min(120.0, float(raw)))
     except ValueError:
         return 20.0
+
+
+def _get_max_jobs() -> int:
+    raw = os.environ.get("WORKER_MAX_JOBS", "2")
+    try:
+        return max(1, min(4, int(raw)))
+    except ValueError:
+        return 2
+
+
+def _get_health_port() -> int | None:
+    raw = os.environ.get("WORKER_HEALTH_PORT", "").strip()
+    if not raw or raw == "0":
+        return None
+    try:
+        port = int(raw)
+    except ValueError:
+        return None
+    if 1 <= port <= 65535:
+        return port
+    return None
+
+
+async def _handle_health_connection(
+    reader: asyncio.StreamReader, writer: asyncio.StreamWriter
+) -> None:
+    """Minimal read-only HTTP /healthz probe for free-tier PaaS web-service workers."""
+    try:
+        raw_req = await asyncio.wait_for(reader.read(4096), timeout=2.0)
+        first_line = raw_req.split(b"\r\n", 1)[0].decode("ascii", errors="ignore")
+        parts = first_line.split(" ")
+        method = parts[0] if len(parts) >= 1 else ""
+        path = parts[1].split("?", 1)[0] if len(parts) >= 2 else ""
+
+        if method in {"GET", "HEAD"} and path in {"/healthz", "/"}:
+            status_line = "HTTP/1.1 200 OK"
+            body = b'{"status":"ok"}'
+        else:
+            status_line = "HTTP/1.1 404 Not Found"
+            body = b'{"status":"not_found"}'
+
+        response_body = b"" if method == "HEAD" else body
+        headers = (
+            f"{status_line}\r\n"
+            "Content-Type: application/json\r\n"
+            f"Content-Length: {len(body)}\r\n"
+            "Connection: close\r\n"
+            "\r\n"
+        ).encode("ascii")
+        writer.write(headers + response_body)
+        await writer.drain()
+    except (TimeoutError, OSError):
+        pass
+    finally:
+        writer.close()
+        with contextlib.suppress(OSError):
+            await writer.wait_closed()
+
+
+async def start_health_server(port: int, host: str = "0.0.0.0") -> asyncio.Server:
+    """Start optional lightweight HTTP health probe listener."""
+    return await asyncio.start_server(_handle_health_connection, host=host, port=port)
 
 
 def _get_storage_dir() -> Path:
@@ -488,10 +551,21 @@ async def on_startup(ctx: dict[str, Any]) -> None:
     recovered = await recover_interrupted_jobs(pool, redis=ctx.get("redis"))
     if recovered:
         logger.info("Recovered %d interrupted render job(s) on startup.", recovered)
+
+    health_port = _get_health_port()
+    if health_port is not None:
+        server = await start_health_server(health_port)
+        ctx["health_server"] = server
+        logger.info("Worker health endpoint listening on port %d (/healthz).", health_port)
+
     logger.info("Resutex ARQ rendering worker started.")
 
 
 async def on_shutdown(ctx: dict[str, Any]) -> None:
+    health_server = ctx.get("health_server")
+    if health_server is not None:
+        health_server.close()
+        await health_server.wait_closed()
     pool = ctx.get("db_pool")
     if pool is not None:
         await pool.close()
@@ -509,8 +583,8 @@ class WorkerSettings:
     on_startup = on_startup
     on_shutdown = on_shutdown
     redis_settings = _get_redis_settings()
-    max_jobs = 2
-    job_timeout = 60
+    max_jobs = _get_max_jobs()
+    job_timeout = max(60, int(_get_timeout_seconds()) + 20)
     keep_result = 300
     allow_abort_jobs = True
     max_tries = 3

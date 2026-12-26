@@ -18,10 +18,12 @@ from resutex_render.schemas import (
     RenderResult,
 )
 from resutex_render.worker import (
+    _get_health_port,
     normalize_asyncpg_dsn,
     persist_artifact,
     recover_interrupted_jobs,
     render_resume_job,
+    start_health_server,
     write_artifact_atomically,
     write_artifact_to_s3,
 )
@@ -303,3 +305,46 @@ def test_persist_artifact_s3_and_local(tmp_path: Path, monkeypatch: pytest.Monke
     assert calls[1]["Key"] == "prod/renders/u/s3.pdf"
     assert "ACL" not in calls[1]
     assert calls[1]["ContentType"] == "application/pdf"
+
+
+def test_optional_worker_health_server(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("WORKER_HEALTH_PORT", raising=False)
+    assert _get_health_port() is None
+    monkeypatch.setenv("WORKER_HEALTH_PORT", "0")
+    assert _get_health_port() is None
+    monkeypatch.setenv("WORKER_HEALTH_PORT", "8000")
+    assert _get_health_port() == 8000
+
+    async def _exercise() -> None:
+        server = await start_health_server(0, host="127.0.0.1")
+        port = int(server.sockets[0].getsockname()[1])
+        try:
+
+            async def _fetch(method: str, path: str) -> tuple[str, str]:
+                reader, writer = await asyncio.open_connection("127.0.0.1", port)
+                writer.write(f"{method} {path} HTTP/1.1\r\nHost: localhost\r\n\r\n".encode("ascii"))
+                await writer.drain()
+                raw = await reader.read()
+                writer.close()
+                await writer.wait_closed()
+                head, _, body = raw.decode("utf-8").partition("\r\n\r\n")
+                return head.splitlines()[0], body
+
+            status_hz, body_hz = await _fetch("GET", "/healthz")
+            assert status_hz == "HTTP/1.1 200 OK"
+            assert json.loads(body_hz) == {"status": "ok"}
+
+            status_root, _ = await _fetch("GET", "/")
+            assert status_root == "HTTP/1.1 200 OK"
+
+            status_head, body_head = await _fetch("HEAD", "/healthz")
+            assert status_head == "HTTP/1.1 200 OK"
+            assert body_head == ""
+
+            status_404, _ = await _fetch("GET", "/unknown")
+            assert status_404 == "HTTP/1.1 404 Not Found"
+        finally:
+            server.close()
+            await server.wait_closed()
+
+    asyncio.run(_exercise())
