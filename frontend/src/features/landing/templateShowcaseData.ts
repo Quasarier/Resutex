@@ -15,6 +15,20 @@ export interface TemplateShowcaseItem {
   layoutHint: 'sidebar' | 'mono' | 'centered' | 'rail' | 'minimal' | 'dense';
 }
 
+export interface InkSwatch {
+  id: string;
+  name: string;
+  hex: string;
+}
+
+export const INK_SWATCHES: readonly InkSwatch[] = [
+  { id: 'teal', name: 'Teal', hex: '#0f766e' },
+  { id: 'sapphire', name: 'Sapphire', hex: '#1d4ed8' },
+  { id: 'copper', name: 'Copper', hex: '#b45309' },
+  { id: 'burgundy', name: 'Burgundy', hex: '#7f1d1d' },
+  { id: 'obsidian', name: 'Obsidian', hex: '#1e293b' },
+];
+
 export const TEMPLATE_SHOWCASE: readonly [TemplateShowcaseItem, ...TemplateShowcaseItem[]] = [
   {
     id: 'modern',

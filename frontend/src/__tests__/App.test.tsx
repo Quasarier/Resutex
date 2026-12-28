@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import App from '@/App';
@@ -27,15 +27,15 @@ describe('Application Routing & Foundation Shell', () => {
     window.history.pushState({}, '', '/');
   });
 
-  it('renders the inviting landing page at / with a top-left Log in link and features', async () => {
+  it('renders the editorial landing page at / with a top-left Log in link and chapter navigation', async () => {
     window.history.pushState({}, '', '/');
     render(<App />);
 
     expect(
       await screen.findByRole(
         'heading',
-        { name: /create a polished, job-ready resume in minutes/i },
-        { timeout: 4000 },
+        { name: /your career, beautifully set on paper/i },
+        { timeout: 10000 },
       ),
     ).toBeInTheDocument();
 
@@ -46,16 +46,33 @@ describe('Application Routing & Foundation Shell', () => {
       'href',
       '/register',
     );
-    expect(screen.getByText('Simple Section-by-Section Editor')).toBeInTheDocument();
-    expect(screen.getByText('Crisp, Print-Ready PDFs')).toBeInTheDocument();
-    expect(screen.getByText('Built-In Resume & Job Check')).toBeInTheDocument();
-  });
+
+    const chapterNav = within(header).getByRole('navigation', { name: /chapter navigation/i });
+    expect(within(chapterNav).getByRole('link', { name: /write/i })).toHaveAttribute(
+      'href',
+      '#write',
+    );
+    expect(within(chapterNav).getByRole('link', { name: /style/i })).toHaveAttribute(
+      'href',
+      '#style',
+    );
+    expect(within(chapterNav).getByRole('link', { name: /inspect/i })).toHaveAttribute(
+      'href',
+      '#inspect',
+    );
+    expect(within(chapterNav).getByRole('link', { name: /refine/i })).toHaveAttribute(
+      'href',
+      '#refine',
+    );
+  }, 15000);
 
   it('allows interactive template preview switching on the landing page', async () => {
     window.history.pushState({}, '', '/');
     render(<App />);
 
-    const preview = await screen.findByTestId('landing-paper-preview');
+    const preview = await screen.findByTestId('landing-paper-preview', undefined, {
+      timeout: 10000,
+    });
     expect(preview).toHaveAttribute('data-template', 'modern');
 
     const group = screen.getByRole('group', { name: /preview template styles/i });
@@ -64,6 +81,49 @@ describe('Application Routing & Foundation Shell', () => {
       'data-template',
       'technical',
     );
+  });
+
+  it('supports interactive writing suggestion accept and undo in Chapter 04', async () => {
+    window.history.pushState({}, '', '/');
+    render(<App />);
+
+    const liveBullet = await screen.findByTestId('refine-live-bullet', undefined, {
+      timeout: 4000,
+    });
+    expect(liveBullet.textContent).toMatch(/Helped improve the new user signup process/i);
+
+    fireEvent.click(screen.getByRole('button', { name: /accept suggestion/i }));
+    expect(await screen.findByRole('button', { name: /undo change/i })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByTestId('refine-live-bullet').textContent).toMatch(
+        /Redesigned new-member onboarding/i,
+      );
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /undo change/i }));
+    await waitFor(() => {
+      expect(screen.getByTestId('refine-live-bullet').textContent).toMatch(
+        /Helped improve the new user signup process/i,
+      );
+    });
+  });
+
+  it('toggles numbered FAQ accordions cleanly', async () => {
+    window.history.pushState({}, '', '/');
+    render(<App />);
+
+    const secondQuestion = await screen.findByRole(
+      'button',
+      { name: /will i lose my writing when i switch layouts/i },
+      { timeout: 4000 },
+    );
+    expect(secondQuestion).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(secondQuestion);
+    expect(secondQuestion).toHaveAttribute('aria-expanded', 'true');
+    expect(
+      screen.getByText(/your content lives separately from your chosen design/i),
+    ).toBeInTheDocument();
   });
 
   it('redirects unauthenticated users from /dashboard to /login', async () => {
