@@ -50,7 +50,7 @@ export function ResumesPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">All Resumes</h1>
+          <h1 className="font-display text-3xl font-medium tracking-tight">All Resumes</h1>
           <p className="text-sm text-muted-foreground">
             Create, organize, duplicate, and manage every resume in your account.
           </p>
@@ -91,7 +91,7 @@ export function ResumesPage() {
       {actionError && (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800"
+          className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
         >
           <XCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{actionError}</span>
@@ -176,7 +176,7 @@ export function ResumesPage() {
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
                           onSelect={() => setDeletingResume(resume)}
-                          className="text-destructive focus:bg-red-50 focus:text-destructive"
+                          className="text-destructive focus:bg-destructive/10 focus:text-destructive"
                         >
                           <Trash2 className="h-4 w-4" />
                           Delete

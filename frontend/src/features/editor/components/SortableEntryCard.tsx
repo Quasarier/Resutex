@@ -112,7 +112,7 @@ export function SortableEntryCard({
             type="button"
             variant="ghost"
             size="sm"
-            className="h-7 w-7 p-0 text-muted-foreground hover:bg-red-50 hover:text-destructive"
+            className="h-7 w-7 p-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
             onClick={onRemove}
             aria-label={`Delete ${title}`}
           >

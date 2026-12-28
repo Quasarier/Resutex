@@ -82,7 +82,7 @@ export function AccountSettingsPage() {
   return (
     <div className="max-w-2xl space-y-6">
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Account Settings</h1>
+        <h1 className="font-display text-3xl font-medium tracking-tight">Account Settings</h1>
         <p className="text-sm text-muted-foreground">
           Update your profile details and manage account security.
         </p>
@@ -102,7 +102,7 @@ export function AccountSettingsPage() {
             {profileMessage && (
               <div
                 role="status"
-                className="flex items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800"
+                className="flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-300"
               >
                 <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{profileMessage}</span>
@@ -111,7 +111,7 @@ export function AccountSettingsPage() {
             {profileError && (
               <div
                 role="alert"
-                className="flex items-center gap-2 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800"
+                className="flex items-center gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
               >
                 <XCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{profileError}</span>
@@ -156,7 +156,7 @@ export function AccountSettingsPage() {
             {passwordMessage && (
               <div
                 role="status"
-                className="flex items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800"
+                className="flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-300"
               >
                 <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{passwordMessage}</span>
@@ -165,7 +165,7 @@ export function AccountSettingsPage() {
             {passwordError && (
               <div
                 role="alert"
-                className="flex items-center gap-2 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800"
+                className="flex items-center gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
               >
                 <XCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{passwordError}</span>

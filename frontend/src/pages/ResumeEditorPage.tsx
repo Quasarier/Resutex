@@ -577,7 +577,7 @@ export function ResumeEditorWorkspace({
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
                     onSelect={() => setDeleteOpen(true)}
-                    className="text-destructive focus:bg-red-50 focus:text-destructive"
+                    className="text-destructive focus:bg-destructive/10 focus:text-destructive"
                   >
                     <Trash2 className="h-4 w-4" aria-hidden="true" />
                     Delete resume
@@ -697,7 +697,7 @@ export function ResumeEditorWorkspace({
         {(actionError || (autosave.saveStatus === 'error' && autosave.saveError)) && (
           <div
             role="alert"
-            className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
           >
             <div className="flex items-center gap-2">
               <XCircle className="h-4 w-4 shrink-0" aria-hidden="true" />

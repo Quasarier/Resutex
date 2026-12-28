@@ -84,7 +84,7 @@ export function ResumeCard({
             <DropdownMenuSeparator />
             <DropdownMenuItem
               onSelect={() => onDelete(resume)}
-              className="text-destructive focus:bg-red-50 focus:text-destructive"
+              className="text-destructive focus:bg-destructive/10 focus:text-destructive"
             >
               <Trash2 className="h-4 w-4" aria-hidden="true" />
               Delete

@@ -35,7 +35,9 @@ export function TemplatesPage() {
   return (
     <div className="space-y-6">
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Resume Templates</h1>
+        <h1 className="font-display text-3xl font-medium tracking-tight text-foreground">
+          Resume Templates
+        </h1>
         <p className="text-sm text-muted-foreground">
           Browse six distinct, content-independent layouts. Every template preserves your complete
           structured resume data.
@@ -137,7 +139,7 @@ export function TemplatesPage() {
                   Use {previewing.name}
                 </Button>
               </div>
-              <div className="max-h-[60vh] overflow-auto rounded-lg border bg-slate-100 p-4 dark:bg-slate-900/80">
+              <div className="max-h-[60vh] overflow-auto rounded-lg border bg-muted/70 p-4">
                 <TemplateRenderer
                   content={SAMPLE_PREVIEW_CONTENT}
                   design={previewing.defaultDesign}

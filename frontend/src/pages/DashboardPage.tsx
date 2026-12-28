@@ -66,7 +66,7 @@ export function DashboardPage() {
       {/* Welcome header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+          <h1 className="font-display text-3xl font-medium tracking-tight text-foreground">
             Welcome back, {firstName}
           </h1>
           <p className="text-sm text-muted-foreground">
@@ -98,7 +98,7 @@ export function DashboardPage() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">Active</CardTitle>
-            <Sparkles className="h-4 w-4 text-emerald-600" aria-hidden="true" />
+            <Sparkles className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
           </CardHeader>
           <CardContent>
             <p className="text-2xl font-semibold">
@@ -110,7 +110,7 @@ export function DashboardPage() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">Drafts</CardTitle>
-            <FolderOpen className="h-4 w-4 text-slate-500" aria-hidden="true" />
+            <FolderOpen className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
           </CardHeader>
           <CardContent>
             <p className="text-2xl font-semibold">
@@ -125,9 +125,9 @@ export function DashboardPage() {
               Last Modified
             </CardTitle>
             {stats?.archived_count ? (
-              <Archive className="h-4 w-4 text-slate-500" aria-hidden="true" />
+              <Archive className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
             ) : (
-              <Clock className="h-4 w-4 text-slate-500" aria-hidden="true" />
+              <Clock className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
             )}
           </CardHeader>
           <CardContent>
@@ -187,7 +187,7 @@ export function DashboardPage() {
         {actionError && (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800"
+            className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
           >
             <XCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{actionError}</span>

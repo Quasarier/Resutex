@@ -72,10 +72,12 @@ export function WorkspaceLayout({ children }: WorkspaceLayoutProps) {
     <div className="flex h-full flex-col">
       <div className="flex h-14 items-center justify-between border-b px-4">
         <Link to="/dashboard" className="flex items-center gap-2.5 overflow-hidden">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-foreground text-background shadow-sm">
             <FileText className="h-4 w-4" aria-hidden="true" />
           </span>
-          {!compact && <span className="text-base font-semibold tracking-tight">Resutex</span>}
+          {!compact && (
+            <span className="font-display text-lg font-medium tracking-tight">Resutex</span>
+          )}
         </Link>
         <button
           type="button"
@@ -97,7 +99,7 @@ export function WorkspaceLayout({ children }: WorkspaceLayoutProps) {
               cn(
                 'flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors',
                 isActive
-                  ? 'bg-primary/10 text-primary'
+                  ? 'bg-primary/15 text-primary'
                   : 'text-muted-foreground hover:bg-accent hover:text-foreground',
                 compact && 'justify-center px-2',
               )
@@ -166,7 +168,7 @@ export function WorkspaceLayout({ children }: WorkspaceLayoutProps) {
           <button
             type="button"
             aria-label="Dismiss navigation overlay"
-            className="fixed inset-0 bg-slate-950/40"
+            className="fixed inset-0 bg-black/60 backdrop-blur-[2px]"
             onClick={() => setMobileMenuOpen(false)}
           />
           <aside className="relative z-50 h-full w-64 border-r bg-card shadow-xl">
@@ -176,7 +178,7 @@ export function WorkspaceLayout({ children }: WorkspaceLayoutProps) {
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b bg-card/95 px-4 backdrop-blur sm:px-6">
+        <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b bg-card/85 px-4 backdrop-blur-md sm:px-6">
           <div className="flex items-center gap-2">
             <button
               type="button"
