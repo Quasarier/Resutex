@@ -32,9 +32,11 @@ describe('Application Routing & Foundation Shell', () => {
     render(<App />);
 
     expect(
-      await screen.findByRole('heading', {
-        name: /create a polished, job-ready resume in minutes/i,
-      }),
+      await screen.findByRole(
+        'heading',
+        { name: /create a polished, job-ready resume in minutes/i },
+        { timeout: 4000 },
+      ),
     ).toBeInTheDocument();
 
     const header = screen.getByRole('banner');

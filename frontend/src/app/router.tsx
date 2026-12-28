@@ -6,11 +6,14 @@ import { AuthBootstrap } from '@/features/auth/AuthBootstrap';
 import { GuestOnlyRoute, ProtectedRoute } from '@/features/auth/RouteGuards';
 import { WorkspaceLayout } from '@/features/dashboard/WorkspaceLayout';
 import { ForgotPasswordPage } from '@/pages/ForgotPasswordPage';
-import { LandingPage } from '@/pages/LandingPage';
 import { LoginPage } from '@/pages/LoginPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { RegisterPage } from '@/pages/RegisterPage';
 import { ResetPasswordPage } from '@/pages/ResetPasswordPage';
+
+const LandingPage = lazy(() =>
+  import('@/pages/LandingPage').then((m) => ({ default: m.LandingPage })),
+);
 
 const DashboardPage = lazy(() =>
   import('@/pages/DashboardPage').then((m) => ({ default: m.DashboardPage })),
@@ -60,7 +63,14 @@ export function AppRouter() {
   return (
     <AuthBootstrap>
       <Routes>
-        <Route path="/" element={<LandingPage />} />
+        <Route
+          path="/"
+          element={
+            <Suspense fallback={<div className="min-h-screen bg-background" />}>
+              <LandingPage />
+            </Suspense>
+          }
+        />
 
         <Route
           path="/login"
