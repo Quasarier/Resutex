@@ -2,8 +2,8 @@ import { useState } from 'react';
 import {
   ArrowRight,
   CheckCircle2,
-  FileCode2,
-  FileJson,
+  Download,
+  FileDown,
   FileText,
   Layers,
   LayoutGrid,
@@ -35,15 +35,15 @@ const TEMPLATE_SHOWCASE: readonly [TemplateShowcaseItem, ...TemplateShowcaseItem
     id: 'modern',
     name: 'Modern',
     category: 'Contemporary',
-    summary: 'Asymmetric sidebar with a crisp accent band for skills, contact, and credentials.',
+    summary: 'A clean two-column look with a bold side panel for your skills, contact info, and education.',
     accent: '#0f766e',
     layoutHint: 'sidebar',
   },
   {
     id: 'technical',
     name: 'Technical',
-    category: 'Engineering',
-    summary: 'Structured skill matrix and clean monospace tags tailored for software roles.',
+    category: 'Skills-Forward',
+    summary: 'Organized skill badges and clear section dividers that make key strengths easy to scan.',
     accent: '#1d4ed8',
     layoutHint: 'mono',
   },
@@ -51,31 +51,31 @@ const TEMPLATE_SHOWCASE: readonly [TemplateShowcaseItem, ...TemplateShowcaseItem
     id: 'classic',
     name: 'Classic',
     category: 'Traditional',
-    summary: 'Centered single-column serif hierarchy with crisp horizontal section rules.',
+    summary: 'Timeless centered heading with crisp dividing lines — a trusted fit for any industry.',
     accent: '#1e3a8a',
     layoutHint: 'centered',
   },
   {
     id: 'academic',
     name: 'Academic',
-    category: 'Research & CV',
-    summary: 'Left date-rail layout built for publications, research, teaching, and grants.',
+    category: 'Detailed CV',
+    summary: 'Dates neatly aligned down the left side for education, research, teaching, and awards.',
     accent: '#7f1d1d',
     layoutHint: 'rail',
   },
   {
     id: 'minimal',
     name: 'Minimal',
-    category: 'Editorial',
-    summary: 'Swiss-inspired whitespace and restrained typography that lets substance lead.',
+    category: 'Clean & Airy',
+    summary: 'Generous breathing room and calm, uncluttered styling that keeps the focus on your story.',
     accent: '#334155',
     layoutHint: 'minimal',
   },
   {
     id: 'compact',
     name: 'Compact',
-    category: 'High Density',
-    summary: 'Split header and disciplined spacing for fitting dense experience on one page.',
+    category: 'One-Page Fit',
+    summary: 'Smart, balanced spacing built to fit rich career experience comfortably onto a single page.',
     accent: '#047857',
     layoutHint: 'dense',
   },
@@ -83,61 +83,61 @@ const TEMPLATE_SHOWCASE: readonly [TemplateShowcaseItem, ...TemplateShowcaseItem
 
 const FEATURES = [
   {
-    title: '12-Section Structured Editor',
+    title: 'Simple Section-by-Section Editor',
     description:
-      'Drag-and-drop entry and section ordering, live Zod validation, debounced autosave, HTTP 409 conflict recovery, and version history restore.',
+      'Fill in your work history, education, skills, and more. Drag sections into any order, auto-save as you type, and restore earlier versions anytime.',
     icon: Layers,
   },
   {
     title: '6 Distinct Resume Templates',
     description:
-      'Switch between Classic, Academic, Modern, Minimal, Technical, and Compact with full font, margin, color, and spacing controls without losing content.',
+      'Choose from Classic, Academic, Modern, Minimal, Technical, and Compact. Adjust fonts, colors, spacing, and margins without ever retyping a word.',
     icon: LayoutGrid,
   },
   {
-    title: 'Isolated XeLaTeX PDF Engine',
+    title: 'Crisp, Print-Ready PDFs',
     description:
-      'Real LaTeX typesetting compiled inside a hardened sandbox with 6 curated fonts, SHA-256 caching, and an embedded PDF.js live viewer.',
-    icon: FileCode2,
+      'Preview every page exactly as recruiters will see it, zoom in to check alignment, and download a clean PDF ready for any application.',
+    icon: Download,
   },
   {
-    title: 'Deterministic ATS Validation',
+    title: 'Built-In Resume & Job Check',
     description:
-      'Read-only structural checks, bullet quality review, job-description keyword comparison, and compiled PDF text and font inspection.',
+      'Catch missing contact details, vague phrasing, layout issues, and missing keywords from a job description — with clear tips you stay in control of.',
     icon: ShieldCheck,
   },
   {
-    title: 'Human-Controlled AI Assistant',
+    title: 'Optional Writing Assistant',
     description:
-      'Optional side-by-side writing and tailoring suggestions with factual-preservation warnings. Never overwrites your resume automatically.',
+      'Compare clearer wording suggestions side by side. Accept, edit, or skip any idea — nothing changes without your approval.',
     icon: Sparkles,
   },
   {
-    title: 'Portable Open JSON (resume.v1)',
+    title: 'Easy Backup & Portability',
     description:
-      'Content and styling stay cleanly separated. Export and import schema-validated JSON anytime with preview before replacing.',
-    icon: FileJson,
+      'Save a copy of your resume to your computer anytime and reload it later in seconds whenever you want to make updates.',
+    icon: FileDown,
   },
 ] as const;
 
 const WORKFLOW_STEPS = [
   {
     step: '01',
-    title: 'Structure Your Content',
+    title: 'Add Your Experience',
     description:
-      'Add experience, projects, education, skills, publications, and custom sections once in a validated, autosaving workspace.',
+      'Enter your roles, education, skills, and highlights in one guided place. Everything saves automatically as you go.',
   },
   {
     step: '02',
-    title: 'Customize Any Template',
+    title: 'Pick Your Style',
     description:
-      'Preview all six layouts instantly, reorder sections, tune typography and margins, and keep every bullet completely intact.',
+      'Try all six templates, adjust fonts and colors, and reorder sections with a click — your details stay intact every time.',
   },
   {
     step: '03',
-    title: 'Compile PDF & Run ATS Check',
+    title: 'Review & Download',
     description:
-      'Render an authoritative XeLaTeX PDF, inspect extracted text and JD keyword alignment, then download your ready-to-send file.',
+      'Check how your resume reads against a job posting, polish the final pages, and download your ready-to-send PDF.',
   },
 ] as const;
 
@@ -145,7 +145,7 @@ function MiniPaperPreview({ template }: { template: TemplateShowcaseItem }) {
   const isSidebar = template.layoutHint === 'sidebar';
   const isCentered = template.layoutHint === 'centered';
   const isRail = template.layoutHint === 'rail';
-  const isMono = template.layoutHint === 'mono';
+  const isSkillsForward = template.layoutHint === 'mono';
   const isDense = template.layoutHint === 'dense';
 
   return (
@@ -183,14 +183,8 @@ function MiniPaperPreview({ template }: { template: TemplateShowcaseItem }) {
             >
               Alex Morgan
             </p>
-            <p
-              className={cn(
-                'text-[11px]',
-                isSidebar ? 'text-white/85' : 'text-slate-600',
-                isMono && 'font-mono',
-              )}
-            >
-              Senior Backend Engineer · Zürich
+            <p className={cn('text-[11px]', isSidebar ? 'text-white/85' : 'text-slate-600')}>
+              Product Manager · Austin, TX
             </p>
           </div>
           {!isCentered && (
@@ -198,11 +192,10 @@ function MiniPaperPreview({ template }: { template: TemplateShowcaseItem }) {
               className={cn(
                 'text-right text-[9.5px] leading-tight',
                 isSidebar ? 'text-white/80' : 'text-slate-500',
-                isMono && 'font-mono',
               )}
             >
               <p>alex@example.com</p>
-              <p>github.com/alexm</p>
+              <p>(512) 555-0194</p>
             </div>
           )}
         </div>
@@ -224,9 +217,11 @@ function MiniPaperPreview({ template }: { template: TemplateShowcaseItem }) {
                 className="mb-1 text-[9px] font-bold uppercase tracking-wider"
                 style={{ color: template.accent }}
               >
-                Skills
+                Core Skills
               </p>
-              <p className="text-[9.5px] text-slate-600">Python · FastAPI · TypeScript · Docker</p>
+              <p className="text-[9.5px] text-slate-600">
+                Product Strategy · Roadmaps · User Research · Analytics
+              </p>
             </div>
             <div>
               <p
@@ -235,8 +230,8 @@ function MiniPaperPreview({ template }: { template: TemplateShowcaseItem }) {
               >
                 Education
               </p>
-              <p className="text-[9.5px] font-semibold text-slate-800">M.Sc. Computer Science</p>
-              <p className="text-[9px] text-slate-500">ETH Zürich</p>
+              <p className="text-[9.5px] font-semibold text-slate-800">B.A. Economics</p>
+              <p className="text-[9px] text-slate-500">University of Texas</p>
             </div>
           </div>
         )}
@@ -255,13 +250,13 @@ function MiniPaperPreview({ template }: { template: TemplateShowcaseItem }) {
                 Experience
               </p>
               <div className="flex items-baseline justify-between gap-2">
-                <p className="font-semibold text-slate-900">Staff Software Engineer</p>
+                <p className="font-semibold text-slate-900">Senior Product Manager</p>
                 {!isRail && <span className="text-[9px] text-slate-500">2022 – Present</span>}
               </div>
-              <p className="text-[9.5px] text-slate-500">Alpine Systems AG</p>
+              <p className="text-[9.5px] text-slate-500">Northstar Health</p>
               <ul className="mt-1 list-disc space-y-0.5 pl-3.5 text-[9.5px] text-slate-700">
-                <li>Cut PDF render p99 latency from 4.8s to 1.2s with SHA-256 caching.</li>
-                <li>Led migration of 12 API services to strict TypeScript &amp; OpenAPI.</li>
+                <li>Cut new-member onboarding time by 40% across mobile and web.</li>
+                <li>Partnered with design and support teams serving 80,000 customers.</li>
               </ul>
             </div>
           </div>
@@ -276,15 +271,15 @@ function MiniPaperPreview({ template }: { template: TemplateShowcaseItem }) {
                 )}
                 style={{ color: template.accent }}
               >
-                Selected Project
+                Featured Highlight
               </p>
-              <p className="font-semibold text-slate-900">DocForge Schema Validator</p>
-              {isMono ? (
+              <p className="font-semibold text-slate-900">Customer Onboarding Redesign</p>
+              {isSkillsForward ? (
                 <div className="mt-1 flex flex-wrap gap-1">
-                  {['Python', 'FastAPI', 'PostgreSQL', 'XeLaTeX'].map((tag) => (
+                  {['Strategy', 'Roadmaps', 'Research', 'Leadership'].map((tag) => (
                     <span
                       key={tag}
-                      className="rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-mono text-[8.5px] text-slate-700"
+                      className="rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[8.5px] font-medium text-slate-700"
                     >
                       {tag}
                     </span>
@@ -292,7 +287,7 @@ function MiniPaperPreview({ template }: { template: TemplateShowcaseItem }) {
                 </div>
               ) : (
                 <p className="mt-0.5 text-[9.5px] text-slate-600">
-                  Cross-language Draft 2020-12 JSON schema verification pipeline.
+                  Simplified first-day setup from seven steps down to three guided screens.
                 </p>
               )}
             </div>
@@ -309,10 +304,10 @@ function MiniPaperPreview({ template }: { template: TemplateShowcaseItem }) {
                   )}
                   style={{ color: template.accent }}
                 >
-                  Technical Skills
+                  Core Skills
                 </p>
                 <p className="text-[9.5px] text-slate-600">
-                  Python, TypeScript, React, FastAPI, PostgreSQL, Redis, Docker, XeLaTeX
+                  Product Strategy, Roadmaps, User Research, Analytics, Team Leadership
                 </p>
               </div>
             </div>
@@ -399,17 +394,16 @@ export function LandingPage() {
             <div className="space-y-6">
               <Badge variant="secondary" className="gap-1.5 px-3 py-1 text-xs font-medium">
                 <CheckCircle2 className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                XeLaTeX Typesetting · Structured JSON · ATS Check
+                Clean Layouts · Instant PDF Export · Free to Start
               </Badge>
 
               <h1 className="text-4xl font-bold tracking-tight text-foreground sm:text-5xl lg:leading-[1.12]">
-                Build publication-grade resumes without fighting LaTeX.
+                Create a polished, job-ready resume in minutes.
               </h1>
 
               <p className="max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-                Write your career history once in a structured 12-section editor, switch across six
-                distinct templates instantly, compile real XeLaTeX PDFs in an isolated engine, and
-                validate ATS readiness with transparent, read-only feedback.
+                Fill in your experience once, compare six distinct designs side by side, check how
+                well your resume fits a job posting, and download a crisp print-ready PDF.
               </p>
 
               <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -430,11 +424,11 @@ export function LandingPage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-2 text-xs text-muted-foreground">
-                <span>12 canonical sections</span>
+                <span>12 guided resume sections</span>
                 <span>·</span>
-                <span>6 curated font families</span>
+                <span>6 professional designs</span>
                 <span>·</span>
-                <span>Schema-validated JSON export</span>
+                <span>Auto-saves as you type</span>
               </div>
             </div>
 
@@ -485,7 +479,7 @@ export function LandingPage() {
               </div>
 
               <p className="mt-3 text-center text-[11px] text-muted-foreground">
-                Switching templates keeps every section entry completely untouched.
+                Switch styles anytime — your details always stay safely in place.
               </p>
             </div>
           </div>
@@ -498,8 +492,8 @@ export function LandingPage() {
               Everything you need for a standout resume
             </h2>
             <p className="mt-3 text-muted-foreground">
-              Engineered like a serious document platform — zero lock-in, zero silent overwrites,
-              and crisp PDF typography every time.
+              Simple to use, easy to tailor for every job, and designed to look sharp on every
+              screen and printed page.
             </p>
           </div>
 
@@ -528,11 +522,11 @@ export function LandingPage() {
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
                 <h2 className="text-3xl font-bold tracking-tight text-foreground">
-                  Six distinct layouts, one source of truth
+                  Six distinct layouts, zero retyping
                 </h2>
                 <p className="mt-2 max-w-xl text-muted-foreground">
-                  Each template has a dedicated React draft view and a matching offline XeLaTeX
-                  stylesheet. Click any card to preview it above.
+                  Pick the style that fits your role and personality. Click any card to see how it
+                  looks above.
                 </p>
               </div>
               <Button asChild variant="outline">
@@ -586,14 +580,16 @@ export function LandingPage() {
         <section id="workflow" className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
           <div className="mx-auto max-w-2xl text-center">
             <h2 className="text-3xl font-bold tracking-tight text-foreground">
-              From blank draft to print-ready PDF in minutes
+              From blank page to ready-to-send PDF
             </h2>
           </div>
 
           <div className="mt-12 grid gap-6 md:grid-cols-3">
             {WORKFLOW_STEPS.map(({ step, title, description }) => (
               <div key={step} className="rounded-xl border bg-card p-6">
-                <span className="font-mono text-xs font-semibold text-primary">STEP {step}</span>
+                <span className="text-xs font-semibold tracking-wider text-primary">
+                  STEP {step}
+                </span>
                 <h3 className="mt-2 text-lg font-semibold text-foreground">{title}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{description}</p>
               </div>
@@ -606,11 +602,11 @@ export function LandingPage() {
           <div className="flex flex-col items-center justify-between gap-6 rounded-2xl border bg-card px-6 py-12 text-center shadow-sm sm:px-12">
             <div className="max-w-xl space-y-2">
               <h2 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-                Ready to build your next resume?
+                Ready to build a resume you&apos;re proud to send?
               </h2>
               <p className="text-sm text-muted-foreground sm:text-base">
-                Create a free account to organize multiple resumes, track version snapshots, and
-                export real XeLaTeX PDFs anytime.
+                Create a free account to keep multiple tailored resumes, save past versions, and
+                download clean PDFs whenever you apply.
               </p>
             </div>
             <div className="flex flex-wrap justify-center gap-3">
@@ -634,7 +630,7 @@ export function LandingPage() {
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 py-6 text-xs text-muted-foreground sm:flex-row sm:px-6">
           <div className="flex items-center gap-2">
             <FileText className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-            <span>Resutex — Structured Career Document Platform</span>
+            <span>Resutex — Modern Resume Builder</span>
           </div>
           <div className="flex items-center gap-4">
             <a href="#features" className="hover:text-foreground">

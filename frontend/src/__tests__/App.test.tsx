@@ -33,7 +33,7 @@ describe('Application Routing & Foundation Shell', () => {
 
     expect(
       await screen.findByRole('heading', {
-        name: /build publication-grade resumes without fighting latex/i,
+        name: /create a polished, job-ready resume in minutes/i,
       }),
     ).toBeInTheDocument();
 
@@ -44,9 +44,9 @@ describe('Application Routing & Foundation Shell', () => {
       'href',
       '/register',
     );
-    expect(screen.getByText('12-Section Structured Editor')).toBeInTheDocument();
-    expect(screen.getByText('Isolated XeLaTeX PDF Engine')).toBeInTheDocument();
-    expect(screen.getByText('Deterministic ATS Validation')).toBeInTheDocument();
+    expect(screen.getByText('Simple Section-by-Section Editor')).toBeInTheDocument();
+    expect(screen.getByText('Crisp, Print-Ready PDFs')).toBeInTheDocument();
+    expect(screen.getByText('Built-In Resume & Job Check')).toBeInTheDocument();
   });
 
   it('allows interactive template preview switching on the landing page', async () => {
