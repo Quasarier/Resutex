@@ -1,11 +1,12 @@
 import { Suspense, lazy } from 'react';
 import { Loader2 } from 'lucide-react';
-import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
+import { Outlet, Route, Routes } from 'react-router-dom';
 
 import { AuthBootstrap } from '@/features/auth/AuthBootstrap';
 import { GuestOnlyRoute, ProtectedRoute } from '@/features/auth/RouteGuards';
 import { WorkspaceLayout } from '@/features/dashboard/WorkspaceLayout';
 import { ForgotPasswordPage } from '@/pages/ForgotPasswordPage';
+import { LandingPage } from '@/pages/LandingPage';
 import { LoginPage } from '@/pages/LoginPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { RegisterPage } from '@/pages/RegisterPage';
@@ -59,7 +60,7 @@ export function AppRouter() {
   return (
     <AuthBootstrap>
       <Routes>
-        <Route path="/" element={<Navigate to="/dashboard" replace />} />
+        <Route path="/" element={<LandingPage />} />
 
         <Route
           path="/login"

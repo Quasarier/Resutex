@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import App from '@/App';
@@ -27,7 +27,45 @@ describe('Application Routing & Foundation Shell', () => {
     window.history.pushState({}, '', '/');
   });
 
+  it('renders the inviting landing page at / with a top-left Log in link and features', async () => {
+    window.history.pushState({}, '', '/');
+    render(<App />);
+
+    expect(
+      await screen.findByRole('heading', {
+        name: /build publication-grade resumes without fighting latex/i,
+      }),
+    ).toBeInTheDocument();
+
+    const header = screen.getByRole('banner');
+    const loginLink = within(header).getByRole('link', { name: 'Log in' });
+    expect(loginLink).toHaveAttribute('href', '/login');
+    expect(within(header).getByRole('link', { name: /get started/i })).toHaveAttribute(
+      'href',
+      '/register',
+    );
+    expect(screen.getByText('12-Section Structured Editor')).toBeInTheDocument();
+    expect(screen.getByText('Isolated XeLaTeX PDF Engine')).toBeInTheDocument();
+    expect(screen.getByText('Deterministic ATS Validation')).toBeInTheDocument();
+  });
+
+  it('allows interactive template preview switching on the landing page', async () => {
+    window.history.pushState({}, '', '/');
+    render(<App />);
+
+    const preview = await screen.findByTestId('landing-paper-preview');
+    expect(preview).toHaveAttribute('data-template', 'modern');
+
+    const group = screen.getByRole('group', { name: /preview template styles/i });
+    fireEvent.click(within(group).getByRole('button', { name: 'Technical' }));
+    expect(screen.getByTestId('landing-paper-preview')).toHaveAttribute(
+      'data-template',
+      'technical',
+    );
+  });
+
   it('redirects unauthenticated users from /dashboard to /login', async () => {
+    window.history.pushState({}, '', '/dashboard');
     render(<App />);
     expect(await screen.findByText('Sign in to your workspace')).toBeInTheDocument();
   });
